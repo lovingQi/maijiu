@@ -50,7 +50,21 @@ project1/
         └── metering/      # Token / 成本计量看板                 [S4]
 ```
 
-> `[S1]~[S5]` 对应一期 Checklist 阶段（见合同版 §13）。当前处于 **S0 #5 骨架搭建**，各业务模块为待实现的包结构。
+> `[S1]~[S5]` 对应一期 Checklist 阶段（见合同版 §13）。S0–S5 已实现并经整改（R 阶段）对齐合同技术栈，新增 `auth/`（JWT+RBAC）与 `observability/`（Langfuse）模块。
+
+## 整改增强（R 阶段，对齐合同技术栈）
+
+| 项 | 内容 |
+|---|---|
+| D1 | RAG 主链路改用 **LlamaIndex**（QueryFusionRetriever 原生 RRF + 节点后处理重排）；问答智能体改用 **LangGraph** `create_react_agent`（真实 LLM 下自主调用工具，占位/异常降级确定性 ReAct） |
+| D2 | 智能体工具补全：检索 / 记忆 / 状态三类 LangChain 工具 |
+| D3 | 评分新增 **LLM 通道**，与规则分按 `SCORING_LLM_WEIGHT` 融合（`blend_score`），无 Key 回退纯规则 |
+| D4 | 关键词检索改用 PostgreSQL **pg_trgm**（`word_similarity` + GIN 三元组索引），不可用降级 ILIKE |
+| D5 | 接入 **Langfuse** 链路追踪（模型调用/问答/陪练/语音首音事件），无 Key 全程 no-op |
+| D6 | **Redis** 落地：会话状态写穿缓存、接口限流、问答缓存（均 fail-open） |
+| D7 | 语音**流式**：ASR/TTS 流式接口、WS 二进制音频分片上行、句级流式合成、首音延迟埋点 |
+| D8 | 评分维度合成叠加**场景/性格有效权重** |
+| D9 | **JWT + RBAC** 鉴权：admin/trainer/sales 三角色，管理类接口按角色保护，前端登录态 |
 
 ## 本地启动
 
@@ -88,14 +102,23 @@ python -m app.db.init_db
 ```bash
 curl http://localhost:8000/api/health          # 存活
 curl http://localhost:8000/api/health/ready     # 就绪（探测 DB/Redis）
-# 创建知识条目
-curl -X POST http://localhost:8000/api/knowledge/items -H 'Content-Type: application/json' \
+
+# 登录获取 Token（首次初始化后默认管理员 admin / admin123，请尽快改密）
+TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# 创建知识条目（写操作需 admin/trainer）
+curl -X POST http://localhost:8000/api/knowledge/items \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
   -d '{"category":"product","title":"飞天茅台","body":"53度酱香型白酒，核心单品。"}'
 # 发布生效（触发切片+Embedding）
-curl -X POST http://localhost:8000/api/knowledge/items/1/publish
-# 混合检索
+curl -X POST http://localhost:8000/api/knowledge/items/1/publish -H "Authorization: Bearer $TOKEN"
+# 混合检索（公开）
 curl 'http://localhost:8000/api/retrieval/search?q=酱香型白酒&top_k=5'
 ```
+
+> 默认管理员账号由 `.env` 的 `AUTH_DEFAULT_ADMIN_*` 配置，在 `python -m app.db.init_db` 时注入；生产环境务必修改 `JWT_SECRET` 与默认密码。
 
 ## 运行测试
 
@@ -124,9 +147,11 @@ env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest
 - ✅ S4 应用与前端：#21 React+AntD 用户端（陪练含"按住说话"、教学模式、战报）、#22 物料问答应用、#23 Token/成本计量看板（网关埋点+看板）
   - 已验证：后端导入（27 路由）、单测 40 项通过；前端 `npm run build` 成功
 - ✅ S5 实时语音：#24 流式 ASR 适配器、#25 流式 TTS 适配器（多音色+西语）、#26 WebSocket 语音对练链路（前端按住说话录音→WS→ASR→对练→TTS）、#27 弱网/异常自动降级文字
-  - 已验证：后端导入（30 路由含 WS）、单测 **47 项**通过；前端构建成功
   - 占位模式（无语音 Key）按住说话自动降级为文字提示；配置 ASR/TTS Key 后即为实时语音
-- ⏭️ 后续：S6 联调交付（需 Postgres + 各服务 Key 的真实环境）
+- ✅ R 阶段整改（D1–D9）：LangGraph+LlamaIndex、pg_trgm 全文检索、LLM 评分通道、Langfuse、Redis 缓存/限流、流式语音、场景/性格权重、JWT+RBAC
+  - 已验证：编译、应用导入（**32 路由**含 WS）、单测 **74 项**通过；前端 `npm run build` 成功
+  - 占位模式可跑通全链路；接入真实大模型/语音/Langfuse Key 后启用云端能力
+- ⏭️ 后续：S6 联调交付（需 Postgres + 各服务 Key 的真实环境）；语音首音≤3s 实测需甲方语音 Key
 
 ### 前端启动
 
@@ -136,13 +161,15 @@ npm install
 npm run dev   # http://localhost:5173 （已配置 /api 代理到 8000）
 ```
 
-> 页面：销售陪练 / 物料问答 / 知识管理 / 计量看板。需后端 + PostgreSQL 运行后数据才完整。
+> 页面：登录后进入 销售陪练 / 物料问答（全角色）、知识管理 / 计量看板（仅 admin/trainer）。需后端 + PostgreSQL 运行后数据才完整。
 
 ### 新增主要 API
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/knowledge/items` | 创建知识条目（草稿） |
+| POST | `/api/auth/login` | 登录获取 JWT（默认 admin/admin123） |
+| GET | `/api/auth/me` | 当前登录用户信息 |
+| POST | `/api/knowledge/items` | 创建知识条目（草稿，需 admin/trainer） |
 | POST | `/api/knowledge/items/{id}/publish` | 发布生效（触发切片+Embedding） |
 | GET | `/api/retrieval/search?q=` | 混合检索 Top-5 |
 | POST | `/api/practice/sessions` | 开启一局陪练（随机人设） |

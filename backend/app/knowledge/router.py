@@ -1,7 +1,12 @@
-"""知识管理后台 API [S1 · Checklist #7]"""
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+"""知识管理后台 API [S1 · Checklist #7 / R6 · D9]
+
+写操作需 admin/trainer 角色；actor 取自登录用户。
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.auth.deps import require_role
+from app.auth.models import User
 from app.db.session import get_db
 from app.knowledge import service
 from app.knowledge.models import KnowledgeCategory, KnowledgeStatus
@@ -15,18 +20,16 @@ from app.knowledge.schemas import (
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
-
-def _actor(x_actor: str | None = Header(default=None)) -> str:
-    return x_actor or "system"
+_editor = require_role("admin", "trainer")
 
 
 @router.post("/items", response_model=KnowledgeItemRead, status_code=201)
 def create_item(
     payload: KnowledgeItemCreate,
     db: Session = Depends(get_db),
-    actor: str = Depends(_actor),
+    user: User = Depends(_editor),
 ):
-    return service.create_item(db, payload, actor)
+    return service.create_item(db, payload, user.username)
 
 
 @router.get("/items", response_model=KnowledgeItemList)
@@ -57,24 +60,24 @@ def update_item(
     item_id: int,
     payload: KnowledgeItemUpdate,
     db: Session = Depends(get_db),
-    actor: str = Depends(_actor),
+    user: User = Depends(_editor),
 ):
-    item = service.update_item(db, item_id, payload, actor)
+    item = service.update_item(db, item_id, payload, user.username)
     if item is None:
         raise HTTPException(status_code=404, detail="知识条目不存在")
     return item
 
 
 @router.delete("/items/{item_id}", status_code=204)
-def delete_item(item_id: int, db: Session = Depends(get_db), actor: str = Depends(_actor)):
-    if not service.delete_item(db, item_id, actor):
+def delete_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(_editor)):
+    if not service.delete_item(db, item_id, user.username):
         raise HTTPException(status_code=404, detail="知识条目不存在")
 
 
 @router.post("/items/{item_id}/submit", response_model=KnowledgeItemRead)
-def submit_for_review(item_id: int, db: Session = Depends(get_db), actor: str = Depends(_actor)):
+def submit_for_review(item_id: int, db: Session = Depends(get_db), user: User = Depends(_editor)):
     try:
-        item = service.submit_for_review(db, item_id, actor)
+        item = service.submit_for_review(db, item_id, user.username)
     except service.KnowledgeError as e:
         raise HTTPException(status_code=409, detail=str(e))
     if item is None:
@@ -83,9 +86,9 @@ def submit_for_review(item_id: int, db: Session = Depends(get_db), actor: str = 
 
 
 @router.post("/items/{item_id}/publish", response_model=PublishResult)
-def publish_item(item_id: int, db: Session = Depends(get_db), actor: str = Depends(_actor)):
+def publish_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(_editor)):
     try:
-        result = service.publish_item(db, item_id, actor)
+        result = service.publish_item(db, item_id, user.username)
     except service.KnowledgeError as e:
         raise HTTPException(status_code=409, detail=str(e))
     if result is None:

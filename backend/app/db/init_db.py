@@ -10,6 +10,7 @@ from app.db.base import Base
 from app.db.session import engine
 
 # 导入模型以注册到 Base.metadata
+from app.auth import models as auth_models  # noqa: F401
 from app.knowledge import models  # noqa: F401
 from app.metering import models as metering_models  # noqa: F401
 from app.practice import models as practice_models  # noqa: F401
@@ -20,8 +21,19 @@ def init_db() -> None:
     setup_logging()
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
     Base.metadata.create_all(bind=engine)
-    logger.info("数据库初始化完成：pgvector 扩展 + 数据表")
+
+    # 注入默认管理员账号
+    from app.auth.service import ensure_default_admin
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        ensure_default_admin(db)
+    finally:
+        db.close()
+    logger.info("数据库初始化完成：pgvector + pg_trgm 扩展 + 数据表 + 默认管理员")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ class ModelGateway:
         user_id: str | None = None,
         temperature: float = 0.7,
         max_tokens: int = 1024,
+        tools: list[dict] | None = None,
     ) -> ChatResult:
         import time
 
@@ -37,7 +38,9 @@ class ModelGateway:
         for provider in self._providers:
             try:
                 t0 = time.perf_counter()
-                result = provider.chat(messages, temperature=temperature, max_tokens=max_tokens)
+                result = provider.chat(
+                    messages, temperature=temperature, max_tokens=max_tokens, tools=tools
+                )
                 self._record(app, result, t0, user_id)
                 return result
             except Exception as e:  # noqa: BLE001 - 路由需捕获以降级到下一个 provider
@@ -47,7 +50,7 @@ class ModelGateway:
         # 所有真实 provider 失败 -> Echo 兜底
         logger.error(f"全部模型 provider 失败，回退 Echo 占位：{last_error}")
         t0 = time.perf_counter()
-        result = EchoLLMProvider().chat(messages, temperature=temperature, max_tokens=max_tokens)
+        result = EchoLLMProvider().chat(messages, temperature=temperature, max_tokens=max_tokens, tools=tools)
         self._record(app, result, t0, user_id)
         return result
 
@@ -55,11 +58,25 @@ class ModelGateway:
     def _record(app: str, result: ChatResult, t0: float, user_id: str | None) -> None:
         import time
 
+        latency_ms = int((time.perf_counter() - t0) * 1000)
         try:
             from app.metering.service import record_usage
 
-            record_usage(app, result, int((time.perf_counter() - t0) * 1000), user_id)
+            record_usage(app, result, latency_ms, user_id)
         except Exception:  # noqa: BLE001 - 计量不得影响主流程
+            pass
+        try:
+            from app.observability.langfuse_client import record_generation
+
+            record_generation(
+                name=f"llm.{app}",
+                model=result.model,
+                output_payload=result.content,
+                usage=result.usage,
+                latency_ms=latency_ms,
+                metadata={"provider": result.provider, "app": app, "user_id": user_id},
+            )
+        except Exception:  # noqa: BLE001 - 追踪不得影响主流程
             pass
 
 

@@ -14,6 +14,7 @@ class ScoreResultRead(BaseModel):
     score: float
     evidence: list[EvidenceItem] = []
     explanation: str = ""
+    extra: dict = Field(default_factory=dict)
 
 
 class ReportResponse(BaseModel):

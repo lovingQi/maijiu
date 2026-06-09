@@ -10,6 +10,7 @@ from app.scoring import report as report_builder
 from app.scoring import scorer
 from app.scoring.deal import judge_deal
 from app.scoring.dimensions import DEFAULT_DEAL_CONFIG, DEFAULT_DIMENSIONS
+from app.scoring.llm_scorer import llm_score as compute_llm_scores
 from app.scoring.models import DealConfig, ScoreDimension, ScoreResult, WarReport
 from app.scoring.signals import compute_signals
 
@@ -54,7 +55,15 @@ def _active_dimensions(db: Session) -> list[dict]:
         select(ScoreDimension).where(ScoreDimension.active.is_(True))
     ).scalars().all()
     return [
-        {"group": r.group, "key": r.key, "name": r.name, "rule": r.rule, "weight": r.weight}
+        {
+            "group": r.group,
+            "key": r.key,
+            "name": r.name,
+            "rule": r.rule,
+            "weight": r.weight,
+            "scene_weight": r.scene_weight or {},
+            "personality_weight": r.personality_weight or {},
+        }
         for r in rows
     ]
 
@@ -115,7 +124,18 @@ def evaluate_session(db: Session, session_id: int) -> dict:
     )
 
     dims = _active_dimensions(db)
-    results = scorer.score_all(dims, signals, per_turn)
+    conversation_text = "\n".join(
+        f"{'销售' if t.role == 'sales' else '客户'}：{t.content}" for t in turns
+    )
+    llm_map = compute_llm_scores(conversation_text, dims)
+    results = scorer.score_all(
+        dims,
+        signals,
+        per_turn,
+        llm_map=llm_map,
+        scene_key=session.scene,
+        personality_key=session.personality,
+    )
     process = scorer.composite(results, "process")
     soft = scorer.composite(results, "soft")
     deal_score = judge_deal(final_state, session.scene, session.personality, _active_deal_config(db))
@@ -136,6 +156,7 @@ def evaluate_session(db: Session, session_id: int) -> dict:
                 score=r["score"],
                 evidence=r["evidence"],
                 explanation=r["explanation"],
+                extra=r.get("extra", {}),
             )
         )
     existing = db.execute(
@@ -172,6 +193,7 @@ def _report_payload(session, results, process, soft, deal_score, summary, attrib
                 "score": r["score"],
                 "evidence": r["evidence"],
                 "explanation": r["explanation"],
+                "extra": r.get("extra", {}),
             }
             for r in results
         ],
@@ -204,6 +226,7 @@ def get_report(db: Session, session_id: int) -> dict | None:
                 "score": r.score,
                 "evidence": r.evidence,
                 "explanation": r.explanation,
+                "extra": r.extra or {},
             }
             for r in results
         ],

@@ -13,7 +13,7 @@ import {
   Divider,
 } from 'antd'
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
-import { api } from '../api.js'
+import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
 
 const SCENES = [
@@ -44,9 +44,10 @@ export default function PracticePage() {
   const recStart = useRef(0)
   const wsRef = useRef(null)
   const recorderRef = useRef(null)
-  const chunksRef = useRef([])
   const sessionRef = useRef(null)
   const revealRef = useRef(true)
+  const audioChunksRef = useRef([])
+  const voiceRef = useRef(null)
 
   useEffect(() => {
     api
@@ -118,19 +119,37 @@ export default function PracticePage() {
     }
   }
 
+  const playAudioChunks = (chunks) => {
+    if (!chunks || chunks.length === 0) return
+    try {
+      const parts = chunks.map((b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))
+      const blob = new Blob(parts, { type: 'audio/mpeg' })
+      const audio = new Audio(URL.createObjectURL(blob))
+      audio.play().catch(() => {})
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   const ensureWs = () =>
     new Promise((resolve, reject) => {
       const ws = wsRef.current
       if (ws && ws.readyState === WebSocket.OPEN) return resolve(ws)
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-      const sock = new WebSocket(`${proto}://${location.host}/api/voice/ws`)
+      const token = encodeURIComponent(auth.token())
+      const sock = new WebSocket(`${proto}://${location.host}/api/voice/ws?token=${token}`)
+      sock.binaryType = 'arraybuffer'
       sock.onopen = () => resolve(sock)
       sock.onerror = (e) => reject(e)
+      sock.onclose = (e) => {
+        if (e.code === 4401) message.error('语音通道鉴权失败，请重新登录')
+      }
       sock.onmessage = (ev) => {
         const msg = JSON.parse(ev.data)
         if (msg.type === 'asr') {
           setMessages((m) => [...m, { role: 'sales', content: msg.text }])
-        } else if (msg.type === 'reply') {
+        } else if (msg.type === 'reply_text') {
+          audioChunksRef.current = []
           setMessages((m) => [
             ...m,
             { role: 'customer', content: msg.reply, strategy: msg.strategy, blocked: msg.blocked },
@@ -140,13 +159,12 @@ export default function PracticePage() {
             setEnded(true)
             setOutcome(msg.outcome)
           }
-          if (msg.audio) {
-            try {
-              new Audio('data:audio/mpeg;base64,' + msg.audio).play()
-            } catch (e) {
-              /* ignore */
-            }
-          }
+        } else if (msg.type === 'audio_chunk') {
+          audioChunksRef.current.push(msg.audio)
+        } else if (msg.type === 'reply_done') {
+          playAudioChunks(audioChunksRef.current)
+          audioChunksRef.current = []
+          if (msg.degraded_tts) message.info('语音合成不可用，已降级为文字')
         } else if (msg.type === 'degrade') {
           message.info((msg.message || '语音不可用') + '，已自动降级为文字')
         } else if (msg.type === 'error') {
@@ -158,16 +176,39 @@ export default function PracticePage() {
 
   const voiceDown = async () => {
     if (!session || ended) return
+    let ws
+    try {
+      ws = await ensureWs()
+    } catch (e) {
+      message.error('语音通道连接失败，请使用文字对练。')
+      return
+    }
     setRecording(true)
     recStart.current = Date.now()
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const recorder = new MediaRecorder(stream)
-      chunksRef.current = []
-      recorder.ondataavailable = (e) => e.data.size > 0 && chunksRef.current.push(e.data)
-      recorder.onstop = () => stream.getTracks().forEach((t) => t.stop())
       recorderRef.current = recorder
-      recorder.start()
+      // 通知服务端开始接收音频分片（流式上行）
+      ws.send(
+        JSON.stringify({
+          type: 'audio_start',
+          session_id: sessionRef.current.id,
+          format: 'webm',
+          voice: voiceRef.current,
+          reveal: revealRef.current,
+        }),
+      )
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+          e.data.arrayBuffer().then((buf) => ws.send(buf))
+        }
+      }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop())
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'audio_end' }))
+      }
+      recorder.start(250) // 每 250ms 产出一帧，边录边传
     } catch (e) {
       setRecording(false)
       message.warning('无法访问麦克风，请使用文字对练。')
@@ -179,29 +220,7 @@ export default function PracticePage() {
     setRecording(false)
     const recorder = recorderRef.current
     if (!recorder || recorder.state === 'inactive') return
-    recorder.stop()
-    recorder.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
-      const reader = new FileReader()
-      reader.onloadend = async () => {
-        const b64 = String(reader.result).split(',')[1]
-        try {
-          const ws = await ensureWs()
-          ws.send(
-            JSON.stringify({
-              type: 'audio',
-              session_id: sessionRef.current.id,
-              audio: b64,
-              format: 'webm',
-              reveal: revealRef.current,
-            }),
-          )
-        } catch (e) {
-          message.error('语音通道连接失败，请使用文字对练。')
-        }
-      }
-      reader.readAsDataURL(blob)
-    }
+    recorder.stop() // 触发 onstop -> 发送 audio_end
   }
 
   return (

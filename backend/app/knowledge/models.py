@@ -9,7 +9,7 @@ import enum
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, BigInteger, DateTime, Enum, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, BigInteger, DateTime, Enum, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.config import get_settings
@@ -72,6 +72,15 @@ class KnowledgeItem(Base):
 
 class KnowledgeChunk(Base):
     __tablename__ = "knowledge_chunk"
+    # pg_trgm GIN 索引：加速关键词/全文相似检索（word_similarity / ILIKE）
+    __table_args__ = (
+        Index(
+            "ix_chunk_content_trgm",
+            "content",
+            postgresql_using="gin",
+            postgresql_ops={"content": "gin_trgm_ops"},
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     item_id: Mapped[int] = mapped_column(

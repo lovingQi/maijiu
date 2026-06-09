@@ -1,7 +1,11 @@
-"""评测与战报 API + 评分配置后台 [S3 · Checklist #18-20]"""
+"""评测与战报 API + 评分配置后台 [S3 · Checklist #18-20 / R6 · D9]
+
+评分配置（seed / 维度 / 成交权重）属管理操作，需 admin/trainer。
+"""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth.deps import require_role
 from app.db.session import get_db
 from app.scoring import service
 from app.scoring.schemas import (
@@ -13,6 +17,8 @@ from app.scoring.schemas import (
 )
 
 router = APIRouter(prefix="/scoring", tags=["scoring"])
+
+_admin = require_role("admin", "trainer")
 
 
 @router.post("/sessions/{session_id}/evaluate", response_model=ReportResponse)
@@ -31,7 +37,7 @@ def get_report(session_id: int, db: Session = Depends(get_db)):
     return report
 
 
-@router.post("/dimensions/seed", response_model=list[DimensionRead])
+@router.post("/dimensions/seed", response_model=list[DimensionRead], dependencies=[Depends(_admin)])
 def seed_dimensions(db: Session = Depends(get_db)):
     service.ensure_seed(db)
     return service.list_dimensions(db)
@@ -42,7 +48,7 @@ def list_dimensions(db: Session = Depends(get_db)):
     return service.list_dimensions(db)
 
 
-@router.patch("/dimensions/{key}", response_model=DimensionRead)
+@router.patch("/dimensions/{key}", response_model=DimensionRead, dependencies=[Depends(_admin)])
 def update_dimension(key: str, payload: DimensionUpdate, db: Session = Depends(get_db)):
     row = service.update_dimension(db, key, payload.model_dump(exclude_unset=True))
     if row is None:
@@ -59,6 +65,6 @@ def get_deal_config(db: Session = Depends(get_db)):
     return row
 
 
-@router.patch("/deal-config", response_model=DealConfigRead)
+@router.patch("/deal-config", response_model=DealConfigRead, dependencies=[Depends(_admin)])
 def update_deal_config(payload: DealConfigUpdate, db: Session = Depends(get_db)):
     return service.update_deal_config(db, payload.model_dump(exclude_unset=True))

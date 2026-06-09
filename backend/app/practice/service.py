@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.cache import session_cache
 from app.memory.memory import rolling_summary, should_refresh_summary, window
 from app.persona.sampler import sample_persona
 from app.practice import analyzer, customer
@@ -51,6 +52,7 @@ def start_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    session_cache.set_state(session.id, session.hidden_state)
     return session
 
 
@@ -104,7 +106,9 @@ def handle_turn(db: Session, session_id: int, utterance: str, reveal: bool = Fal
             "hidden_state": session.hidden_state if reveal else None,
         }
 
-    state = HiddenState.from_dict(session.hidden_state)
+    # 隐藏状态优先读缓存（写穿），不可用时回退 DB
+    cached_state = session_cache.get_state(session_id)
+    state = HiddenState.from_dict(cached_state if cached_state is not None else session.hidden_state)
     history = _history(db, session_id)
 
     # 记录销售发言
@@ -165,6 +169,25 @@ def handle_turn(db: Session, session_id: int, utterance: str, reveal: bool = Fal
         session.ended_at = datetime.now(timezone.utc)
 
     db.commit()
+    session_cache.set_state(session_id, session.hidden_state)
+
+    try:
+        from app.observability.langfuse_client import record_event
+
+        record_event(
+            name="practice.turn",
+            input_payload=utterance,
+            output_payload=reply,
+            metadata={
+                "session_id": session.id,
+                "turn_no": ai_turn_no,
+                "strategy": strategy.value,
+                "ended": ended,
+                "outcome": outcome.value if ended else None,
+            },
+        )
+    except Exception:  # noqa: BLE001 - 追踪不得影响主流程
+        pass
 
     return {
         "session_id": session.id,

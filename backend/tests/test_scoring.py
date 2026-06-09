@@ -1,7 +1,8 @@
 from app.practice.state import SalesMoveAnalysis
 from app.scoring.deal import judge_deal
+from app.scoring.llm_scorer import _parse_json, llm_score
 from app.scoring.report import build_attributions, build_curve, build_summary
-from app.scoring.scorer import composite, score_all
+from app.scoring.scorer import blend_score, composite, score_all
 from app.scoring.signals import compute_signals
 
 _INIT = {"trust": 30, "emotion": 50, "purchase_intent": 25}
@@ -82,3 +83,51 @@ def test_build_attributions():
 def test_build_summary():
     s = build_summary("deal", 80.0, 70.0, 75.0, "客户态度积极")
     assert "成交" in s and "80" in s
+
+
+# ---------- R1 · D3 LLM 评分通道 ----------
+
+
+def test_blend_score_llm_missing_returns_rule():
+    assert blend_score(40.0, None, 0.4) == 40.0
+
+
+def test_blend_score_weighted():
+    # 0.6*40 + 0.4*80 = 56
+    assert abs(blend_score(40.0, 80.0, 0.4) - 56.0) < 1e-6
+
+
+def test_blend_score_clamped():
+    assert blend_score(200.0, None, 0.4) == 100.0
+
+
+def test_parse_json_fenced():
+    assert _parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def test_parse_json_garbage():
+    assert _parse_json("根本不是 json") == {}
+
+
+def test_llm_score_placeholder_returns_empty():
+    # 测试环境无 LLM Key -> 网关为占位 -> 返回空，回退纯规则
+    out = llm_score("销售：你好\n客户：嗯", [{"key": "k1", "name": "维度1"}])
+    assert out == {}
+
+
+# ---------- R1 · D8 场景/性格有效权重 ----------
+
+
+def test_dimension_scene_personality_weight_applied():
+    dims = [
+        {
+            "group": "process", "key": "k1", "name": "维度1",
+            "rule": {"signal": "avg_value", "evidence_field": "value_provided"}, "weight": 2.0,
+            "scene_weight": {"store_reception": 1.5}, "personality_weight": {"hesitant": 0.5},
+        },
+    ]
+    signals = {"avg_value": 0.4}
+    r = score_all(dims, signals, [], scene_key="store_reception", personality_key="hesitant")[0]
+    assert abs(r["eff_weight"] - 1.5) < 1e-6  # 2.0 * 1.5 * 0.5
+    r2 = score_all(dims, signals, [], scene_key="other", personality_key="other")[0]
+    assert abs(r2["eff_weight"] - 2.0) < 1e-6  # 未命中退回基础权重

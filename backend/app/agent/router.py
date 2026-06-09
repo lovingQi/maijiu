@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.agent.react import answer_question
+from app.auth.deps import get_current_user
+from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
 
 router = APIRouter(prefix="/qa", tags=["qa"])
@@ -26,9 +28,14 @@ class AskResponse(BaseModel):
     blocked: bool = False
     sources: list[Source] = []
     trace: list[dict] = []
+    cached: bool = False
 
 
-@router.post("/ask", response_model=AskResponse)
+@router.post(
+    "/ask",
+    response_model=AskResponse,
+    dependencies=[Depends(get_current_user), Depends(rate_limiter("qa", 30, 60))],
+)
 def ask(payload: AskRequest, include_trace: bool = Query(default=False), db: Session = Depends(get_db)):
     result = answer_question(db, payload.question, payload.top_k)
     if not include_trace:

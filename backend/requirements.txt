@@ -16,9 +16,18 @@ alembic>=1.13
 redis>=5.0
 
 # ===== Agent / RAG（云端模型，不自建）=====
-langgraph
-llama-index
+langgraph>=1.0
+langchain-core>=1.0
+llama-index>=0.14
+llama-index-core>=0.14
 httpx>=0.27
+
+# ===== 可观测 =====
+langfuse>=2.0
+
+# ===== 鉴权 =====
+pyjwt>=2.8
+bcrypt>=4.0
 
 # ===== 工具 =====
 loguru>=0.7

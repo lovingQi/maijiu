@@ -7,6 +7,14 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class ToolCall(BaseModel):
+    """模型发起的工具调用（OpenAI 兼容 function calling）。"""
+
+    id: str = ""
+    name: str
+    args: dict = Field(default_factory=dict)
+
+
 class Usage(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
@@ -19,3 +27,4 @@ class ChatResult(BaseModel):
     provider: str = ""
     usage: Usage = Field(default_factory=Usage)
     is_placeholder: bool = False
+    tool_calls: list[ToolCall] = Field(default_factory=list)

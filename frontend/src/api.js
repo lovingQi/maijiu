@@ -1,10 +1,39 @@
 const BASE = '/api'
+const TOKEN_KEY = 'coach_token'
+const ROLE_KEY = 'coach_role'
+const USER_KEY = 'coach_user'
+
+export const auth = {
+  token: () => localStorage.getItem(TOKEN_KEY) || '',
+  role: () => localStorage.getItem(ROLE_KEY) || '',
+  username: () => localStorage.getItem(USER_KEY) || '',
+  isLoggedIn: () => !!localStorage.getItem(TOKEN_KEY),
+  save: ({ access_token, role, username }) => {
+    localStorage.setItem(TOKEN_KEY, access_token)
+    localStorage.setItem(ROLE_KEY, role || '')
+    localStorage.setItem(USER_KEY, username || '')
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(ROLE_KEY)
+    localStorage.removeItem(USER_KEY)
+  },
+}
 
 async function request(path, options = {}) {
+  const token = auth.token()
   const res = await fetch(BASE + path, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     ...options,
   })
+  if (res.status === 401) {
+    auth.clear()
+    window.dispatchEvent(new Event('coach-unauthorized'))
+    throw new Error('登录已过期，请重新登录')
+  }
   if (!res.ok) {
     let detail = res.statusText
     try {
@@ -53,4 +82,8 @@ export const api = {
   health: () => request('/health'),
   // 语音
   voiceStatus: () => request('/voice/status'),
+  // 鉴权
+  login: (username, password) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  me: () => request('/auth/me'),
 }

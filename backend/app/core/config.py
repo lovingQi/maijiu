@@ -42,6 +42,21 @@ class Settings(BaseSettings):
     chunk_max_chars: int = 600  # 切片最大字符数
     chunk_overlap_chars: int = 80  # 切片重叠字符数
 
+    # 评分：LLM 通道权重（0=纯规则，1=纯LLM；规则分作为客观锚，默认偏规则）
+    scoring_llm_weight: float = 0.4
+
+    # Langfuse 可观测（缺省 Key 时全部 no-op，不影响主流程）
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+
+    # 鉴权（JWT + RBAC）
+    jwt_secret: str = "change-me-in-prod-please-use-32+chars"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 720
+    auth_default_admin_username: str = "admin"
+    auth_default_admin_password: str = "admin123"
+
     # 语音首音延迟目标（秒，合同约定值）
     voice_first_audio_target_seconds: float = 3.0
 

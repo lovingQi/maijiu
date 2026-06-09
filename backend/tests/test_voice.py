@@ -42,3 +42,35 @@ def test_transcribe_placeholder_degrades():
 
     with pytest.raises(ASRUnavailable):
         service.transcribe(base64.b64encode(b"audio").decode(), "webm")
+
+
+# ---------- R7 · D7 流式 ----------
+
+
+def test_split_sentences():
+    s = service.split_sentences("你好。今天天气不错！要不要试试？这款酒")
+    assert s == ["你好。", "今天天气不错！", "要不要试试？", "这款酒"]
+    assert service.split_sentences("   ") == []
+
+
+def test_stream_tts_placeholder_yields_nothing():
+    import asyncio
+
+    async def _collect():
+        return [c async for c in service.stream_tts_b64("你好。再见。", None)]
+
+    assert asyncio.run(_collect()) == []  # 占位 TTS 不产出音频块（降级文字）
+
+
+def test_placeholder_asr_stream_raises():
+    import asyncio
+
+    async def _run():
+        async def _chunks():
+            yield b"a"
+
+        gen = PlaceholderASR().transcribe_stream(_chunks(), "webm")
+        return [x async for x in gen]
+
+    with pytest.raises(ASRUnavailable):
+        asyncio.run(_run())

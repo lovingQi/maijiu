@@ -1,7 +1,10 @@
-"""陪练 API [S2 · Checklist #16]"""
+"""陪练 API [S2 · Checklist #16 / R6 · D9]"""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.auth.deps import get_current_user
+from app.auth.models import User
+from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
 from app.practice import service
 from app.practice.schemas import (
@@ -30,12 +33,20 @@ def _to_session_read(s) -> SessionRead:
 
 
 @router.post("/sessions", response_model=SessionRead, status_code=201)
-def start_session(payload: StartSessionRequest, db: Session = Depends(get_db)):
-    s = service.start_session(db, payload.scene_key, payload.user_id, payload.seed)
+def start_session(
+    payload: StartSessionRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    s = service.start_session(db, payload.scene_key, payload.user_id or user.username, payload.seed)
     return _to_session_read(s)
 
 
-@router.get("/sessions/{session_id}", response_model=SessionRead)
+@router.get(
+    "/sessions/{session_id}",
+    response_model=SessionRead,
+    dependencies=[Depends(get_current_user)],
+)
 def get_session(session_id: int, db: Session = Depends(get_db)):
     s = service.get_session(db, session_id)
     if s is None:
@@ -43,7 +54,11 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
     return _to_session_read(s)
 
 
-@router.post("/sessions/{session_id}/messages", response_model=MessageResponse)
+@router.post(
+    "/sessions/{session_id}/messages",
+    response_model=MessageResponse,
+    dependencies=[Depends(get_current_user), Depends(rate_limiter("practice", 60, 60))],
+)
 def send_message(
     session_id: int,
     payload: MessageRequest,

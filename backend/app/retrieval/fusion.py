@@ -2,6 +2,9 @@
 
 将多路召回的排序列表融合为统一排序。
 score(d) = Σ 1 / (k + rank_i(d))
+
+注：主检索链路已切换至 LlamaIndex QueryFusionRetriever（原生 RRF）；
+本实现保留为 LlamaIndex 不可用时的降级方案与单测基线。
 """
 from collections.abc import Sequence
 

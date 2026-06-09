@@ -5,11 +5,12 @@
 """
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
 
 import httpx
 
-from app.model_gateway.schemas import ChatMessage, ChatResult, Usage
+from app.model_gateway.schemas import ChatMessage, ChatResult, ToolCall, Usage
 
 
 class LLMProvider(ABC):
@@ -21,7 +22,12 @@ class LLMProvider(ABC):
 
     @abstractmethod
     def chat(
-        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+        self,
+        messages: list[ChatMessage],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int = 1024,
+        tools: list[dict] | None = None,
     ) -> ChatResult: ...
 
 
@@ -39,22 +45,33 @@ class HTTPLLMProvider(LLMProvider):
         return False
 
     def chat(
-        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+        self,
+        messages: list[ChatMessage],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int = 1024,
+        tools: list[dict] | None = None,
     ) -> ChatResult:
+        payload: dict = {
+            "model": self._model,
+            "messages": [m.model_dump() for m in messages],
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
         resp = httpx.post(
             f"{self._base_url}/chat/completions",
             headers={"Authorization": f"Bearer {self._api_key}"},
-            json={
-                "model": self._model,
-                "messages": [m.model_dump() for m in messages],
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
+            json=payload,
             timeout=60.0,
         )
         resp.raise_for_status()
         data = resp.json()
-        content = data["choices"][0]["message"]["content"]
+        message = data["choices"][0]["message"]
+        content = message.get("content") or ""
+        tool_calls = _parse_tool_calls(message.get("tool_calls"))
         usage_raw = data.get("usage", {}) or {}
         return ChatResult(
             content=content,
@@ -66,6 +83,7 @@ class HTTPLLMProvider(LLMProvider):
                 total_tokens=usage_raw.get("total_tokens", 0),
             ),
             is_placeholder=False,
+            tool_calls=tool_calls,
         )
 
 
@@ -83,7 +101,12 @@ class EchoLLMProvider(LLMProvider):
         return True
 
     def chat(
-        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+        self,
+        messages: list[ChatMessage],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int = 1024,
+        tools: list[dict] | None = None,
     ) -> ChatResult:
         last_user = next(
             (m.content for m in reversed(messages) if m.role == "user"), ""
@@ -100,3 +123,20 @@ class EchoLLMProvider(LLMProvider):
             ),
             is_placeholder=True,
         )
+
+
+def _parse_tool_calls(raw: list | None) -> list[ToolCall]:
+    """解析 OpenAI 兼容响应里的 tool_calls。"""
+    out: list[ToolCall] = []
+    for tc in raw or []:
+        fn = (tc or {}).get("function", {}) or {}
+        name = fn.get("name")
+        if not name:
+            continue
+        args_raw = fn.get("arguments", "{}")
+        try:
+            args = json.loads(args_raw) if isinstance(args_raw, str) else (args_raw or {})
+        except json.JSONDecodeError:
+            args = {}
+        out.append(ToolCall(id=tc.get("id", ""), name=name, args=args if isinstance(args, dict) else {}))
+    return out
