@@ -1,0 +1,21 @@
+"""API 路由聚合。后续各模块路由在此挂载。"""
+from fastapi import APIRouter
+
+from app.agent.router import router as qa_router
+from app.api.routes import health
+from app.knowledge.router import router as knowledge_router
+from app.metering.router import router as metering_router
+from app.practice.router import router as practice_router
+from app.retrieval.router import router as retrieval_router
+from app.scoring.router import router as scoring_router
+from app.voice.router import router as voice_router
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(knowledge_router)
+api_router.include_router(retrieval_router)
+api_router.include_router(practice_router)
+api_router.include_router(qa_router)
+api_router.include_router(scoring_router)
+api_router.include_router(metering_router)
+api_router.include_router(voice_router)

@@ -1,0 +1,38 @@
+"""陪练 API Schemas [S2 · Checklist #16]"""
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class StartSessionRequest(BaseModel):
+    scene_key: str | None = Field(default=None, description="门店接待 store_reception / 经销商谈判 dealer_negotiation；留空随机")
+    user_id: str | None = None
+    seed: int | None = Field(default=None, description="可选随机种子，便于复现")
+
+
+class SessionRead(BaseModel):
+    id: int
+    scene: str
+    scene_name: str
+    personality_name: str
+    display_name: str
+    status: str
+    outcome: str | None = None
+    turn_count: int
+    created_at: datetime
+
+
+class MessageRequest(BaseModel):
+    content: str = Field(..., min_length=1, description="销售本轮发言")
+
+
+class MessageResponse(BaseModel):
+    session_id: int
+    turn_no: int
+    reply: str
+    strategy: str
+    ended: bool
+    outcome: str | None = None
+    # 教学模式（reveal=true）下回传隐藏状态，用于实时显示/复盘
+    hidden_state: dict | None = None
+    blocked: bool = False

@@ -1,0 +1,102 @@
+"""LLM 提供方 [S2 · Checklist #10]
+
+- HTTPLLMProvider：OpenAI 兼容 /chat/completions（配置 Key 后启用）
+- EchoLLMProvider：无 Key 时的确定性占位实现（仅供开发联调）
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+
+import httpx
+
+from app.model_gateway.schemas import ChatMessage, ChatResult, Usage
+
+
+class LLMProvider(ABC):
+    name: str = "base"
+
+    @property
+    @abstractmethod
+    def is_placeholder(self) -> bool: ...
+
+    @abstractmethod
+    def chat(
+        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+    ) -> ChatResult: ...
+
+
+class HTTPLLMProvider(LLMProvider):
+    """OpenAI 兼容的云端 Chat 服务。"""
+
+    def __init__(self, name: str, api_key: str, base_url: str, model: str):
+        self.name = name
+        self._api_key = api_key
+        self._base_url = base_url.rstrip("/")
+        self._model = model
+
+    @property
+    def is_placeholder(self) -> bool:
+        return False
+
+    def chat(
+        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+    ) -> ChatResult:
+        resp = httpx.post(
+            f"{self._base_url}/chat/completions",
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            json={
+                "model": self._model,
+                "messages": [m.model_dump() for m in messages],
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+            timeout=60.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        content = data["choices"][0]["message"]["content"]
+        usage_raw = data.get("usage", {}) or {}
+        return ChatResult(
+            content=content,
+            model=self._model,
+            provider=self.name,
+            usage=Usage(
+                prompt_tokens=usage_raw.get("prompt_tokens", 0),
+                completion_tokens=usage_raw.get("completion_tokens", 0),
+                total_tokens=usage_raw.get("total_tokens", 0),
+            ),
+            is_placeholder=False,
+        )
+
+
+class EchoLLMProvider(LLMProvider):
+    """确定性占位 LLM：不调用外部服务，返回结构化占位文本。
+
+    上层模块（如陪练客户回复、销售动作分析）在检测到 is_placeholder 时，
+    应改用各自的确定性兜底逻辑，而非依赖本回显内容。
+    """
+
+    name = "echo"
+
+    @property
+    def is_placeholder(self) -> bool:
+        return True
+
+    def chat(
+        self, messages: list[ChatMessage], *, temperature: float = 0.7, max_tokens: int = 1024
+    ) -> ChatResult:
+        last_user = next(
+            (m.content for m in reversed(messages) if m.role == "user"), ""
+        )
+        content = f"[占位回复] 已收到：{last_user[:60]}"
+        return ChatResult(
+            content=content,
+            model="echo",
+            provider=self.name,
+            usage=Usage(
+                prompt_tokens=sum(len(m.content) for m in messages),
+                completion_tokens=len(content),
+                total_tokens=0,
+            ),
+            is_placeholder=True,
+        )

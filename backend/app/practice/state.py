@@ -1,0 +1,138 @@
+"""隐藏决策状态机（纯逻辑，可单测）[S2 · Checklist #15]
+
+逐轮推演客户隐藏状态：信任 / 情绪 / 购买意愿 / 异议栈。
+状态机本身不调用 LLM：销售动作分析（SalesMoveAnalysis）由 analyzer 产出后输入此处，
+保证核心可确定性测试。
+"""
+from __future__ import annotations
+
+import enum
+from dataclasses import dataclass, field
+
+
+class Strategy(str, enum.Enum):
+    cooperate = "cooperate"  # 配合
+    hard_bargain = "hard_bargain"  # 刁难
+    object = "object"  # 异议
+    yield_ = "yield"  # 松口
+
+
+class Outcome(str, enum.Enum):
+    deal = "deal"  # 成交
+    no_deal = "no_deal"  # 未成交/谈崩
+    undecided = "undecided"  # 未决
+
+
+@dataclass
+class HiddenState:
+    trust: int = 30
+    emotion: int = 50
+    purchase_intent: int = 25
+    objection_stack: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "trust": self.trust,
+            "emotion": self.emotion,
+            "purchase_intent": self.purchase_intent,
+            "objection_stack": list(self.objection_stack),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "HiddenState":
+        return cls(
+            trust=int(data.get("trust", 30)),
+            emotion=int(data.get("emotion", 50)),
+            purchase_intent=int(data.get("purchase_intent", 25)),
+            objection_stack=list(data.get("objection_stack", [])),
+        )
+
+
+@dataclass
+class SalesMoveAnalysis:
+    """对销售本轮发言的结构化分析（0~1 强度）。"""
+
+    value_provided: float = 0.0  # 提供了产品价值/卖点
+    addressed_objection: bool = False  # 化解了当前异议
+    pushy: float = 0.0  # 施压/逼单程度
+    rapport: float = 0.0  # 建立亲和/共情
+    asked_question: bool = False  # 挖掘需求
+
+
+def _clamp(v: float, lo: int = 0, hi: int = 100) -> int:
+    return int(max(lo, min(hi, round(v))))
+
+
+def apply_move(state: HiddenState, analysis: SalesMoveAnalysis, dynamics: dict) -> HiddenState:
+    """根据销售动作与性格调参，推演出新的隐藏状态。"""
+    d = dynamics
+    trust = state.trust
+    emotion = state.emotion
+    intent = state.purchase_intent
+    stack = list(state.objection_stack)
+
+    trust += analysis.value_provided * 10 * d.get("value_to_trust", 0.6)
+    trust -= analysis.pushy * 8 * d.get("pushy_trust_penalty", 1.0)
+    emotion += analysis.rapport * 10 * d.get("rapport_to_emotion", 0.6)
+    emotion -= analysis.pushy * 10 * d.get("pushy_emotion_penalty", 1.0)
+    intent += analysis.value_provided * 10 * d.get("value_to_intent", 0.6)
+    intent -= d.get("intent_decay", 0.8) * 2  # 自然衰减
+    intent -= analysis.pushy * 4
+
+    if analysis.addressed_objection and stack:
+        stack.pop()  # 化解栈顶异议
+        trust += 8 * d.get("objection_to_trust", 0.8)
+        intent += 5
+    if analysis.asked_question:
+        trust += 2
+        emotion += 2
+
+    return HiddenState(
+        trust=_clamp(trust),
+        emotion=_clamp(emotion),
+        purchase_intent=_clamp(intent),
+        objection_stack=stack,
+    )
+
+
+def select_strategy(state: HiddenState, personality_key: str) -> Strategy:
+    """依据隐藏状态与性格选择当轮策略。"""
+    # 高意愿 + 足够信任 -> 松口推进成交
+    close_trust = 60 if personality_key == "aggressive_bargainer" else 52
+    if state.purchase_intent >= 68 and state.trust >= close_trust:
+        return Strategy.yield_
+    # 有未化解异议或信任过低 -> 提异议
+    if state.objection_stack or state.trust < 35:
+        return Strategy.object
+    # 情绪低或强势型 -> 刁难
+    hard_emotion = 45 if personality_key == "aggressive_bargainer" else 35
+    if state.emotion < hard_emotion:
+        return Strategy.hard_bargain
+    return Strategy.cooperate
+
+
+# 各场景的异议候选（栈空且策略为 object 时按序触发）
+_OBJECTIONS = {
+    "store_reception": ["价格太贵了", "不确定是不是正品", "送礼担心档次不够"],
+    "dealer_negotiation": ["利润空间太薄", "动销没有保障", "市场支持力度不够"],
+}
+
+
+def maybe_new_objection(state: HiddenState, scene_key: str) -> str | None:
+    """在需要时返回一个尚未提过的新异议（不修改入参）。"""
+    candidates = _OBJECTIONS.get(scene_key, _OBJECTIONS["store_reception"])
+    for obj in candidates:
+        if obj not in state.objection_stack:
+            return obj
+    return None
+
+
+def should_end(state: HiddenState, turn_no: int, max_turns: int = 30) -> tuple[bool, Outcome]:
+    """判断是否收尾及结果。"""
+    if state.purchase_intent >= 80 and state.trust >= 60:
+        return True, Outcome.deal
+    if state.trust <= 10 and state.emotion <= 15:
+        return True, Outcome.no_deal
+    if turn_no >= max_turns:
+        return True, (Outcome.deal if state.purchase_intent >= 70 else Outcome.no_deal)
+    return False, Outcome.undecided

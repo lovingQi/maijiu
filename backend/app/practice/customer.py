@@ -1,0 +1,72 @@
+"""AI 客户回复生成 [S2 · 支撑 #16]
+
+- 配置真实 LLM 时：按人设/状态/策略构造提示词生成回复，并过人设守护。
+- 占位模式：按策略+性格输出确定性兜底话术（可测试、可演示）。
+"""
+from __future__ import annotations
+
+from app.guardrails.guards import validate_in_character
+from app.model_gateway.gateway import get_model_gateway
+from app.model_gateway.schemas import ChatMessage
+from app.persona.catalog import PERSONALITIES, SCENES
+from app.practice.state import HiddenState, Strategy
+
+# 占位兜底话术：策略 -> 话术模板
+_CANNED = {
+    Strategy.cooperate: "嗯，你说的有点道理，我再听听看。",
+    Strategy.hard_bargain: "这个价格我可接受不了，别家比你们划算多了。",
+    Strategy.yield_: "听你这么一说我确实有点心动了，再给点优惠我就定。",
+}
+
+
+def _persona_system_prompt(persona: dict) -> str:
+    scene = SCENES.get(persona.get("scene", ""))
+    pers = PERSONALITIES.get(persona.get("personality", ""))
+    scene_ctx = scene.context if scene else ""
+    pers_desc = pers.description if pers else ""
+    pers_style = pers.style if pers else ""
+    return (
+        f"你在扮演一位白酒销售场景中的【客户】，姓名{persona.get('display_name', '客户')}。\n"
+        f"场景：{scene_ctx}\n"
+        f"性格：{pers_desc} 说话风格：{pers_style}\n"
+        "要求：①始终以客户身份对话，绝不承认自己是AI或语言模型；"
+        "②回复简短口语化（1~3句）；③根据销售表现自然表现出态度变化。"
+    )
+
+
+def _canned_reply(persona: dict, state: HiddenState, strategy: Strategy) -> str:
+    pers = PERSONALITIES.get(persona.get("personality", ""))
+    style_tag = f"（{pers.name}）" if pers else ""
+    if strategy == Strategy.object and state.objection_stack:
+        return f"{state.objection_stack[-1]}。{style_tag}"
+    return _CANNED.get(strategy, _CANNED[Strategy.cooperate]) + style_tag
+
+
+def generate_customer_reply(
+    persona: dict,
+    state: HiddenState,
+    strategy: Strategy,
+    history: list[dict],
+    sales_utterance: str,
+) -> str:
+    gw = get_model_gateway()
+    if gw.is_placeholder:
+        return _canned_reply(persona, state, strategy)
+
+    strategy_hint = {
+        Strategy.cooperate: "保持配合，顺着话题但仍有保留。",
+        Strategy.hard_bargain: "态度强硬地刁难、压价或质疑。",
+        Strategy.object: f"提出异议：{state.objection_stack[-1] if state.objection_stack else '对价格/品质表示担忧'}。",
+        Strategy.yield_: "表现出松动，接近成交但希望再要点好处。",
+    }[strategy]
+
+    messages = [ChatMessage(role="system", content=_persona_system_prompt(persona))]
+    for turn in history[-8:]:  # 滑动窗口
+        role = "assistant" if turn.get("role") == "ai_customer" else "user"
+        messages.append(ChatMessage(role=role, content=turn.get("content", "")))
+    messages.append(ChatMessage(role="user", content=sales_utterance))
+    messages.append(ChatMessage(role="system", content=f"【本轮策略】{strategy_hint}"))
+
+    result = gw.chat(messages, app="practice", temperature=0.8, max_tokens=300)
+    _, cleaned = validate_in_character(result.content)
+    return cleaned

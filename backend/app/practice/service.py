@@ -1,0 +1,178 @@
+"""陪练编排服务 [S2 · Checklist #16]
+
+打通一轮文字对练：安全审核 -> 记录销售发言 -> 分析动作 -> 状态推演 ->
+选策略/可能提异议 -> 生成客户回复 -> 输出审核 -> 记录 -> 收尾判定。
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.memory.memory import rolling_summary, should_refresh_summary, window
+from app.persona.sampler import sample_persona
+from app.practice import analyzer, customer
+from app.practice.models import PracticeSession, SessionStatus, Turn
+from app.practice.state import (
+    HiddenState,
+    Outcome,
+    Strategy,
+    apply_move,
+    maybe_new_objection,
+    select_strategy,
+    should_end,
+)
+from app.persona.catalog import PERSONALITIES
+from app.safety.filter import get_content_safety
+
+MAX_TURNS = 30
+
+
+class PracticeError(Exception):
+    pass
+
+
+def start_session(
+    db: Session, scene_key: str | None = None, user_id: str | None = None, seed: int | None = None
+) -> PracticeSession:
+    persona = sample_persona(scene_key, seed=seed)
+    state = HiddenState.from_dict(persona.initial_state)
+    session = PracticeSession(
+        user_id=user_id,
+        scene=persona.scene.key,
+        personality=persona.personality.key,
+        persona=persona.to_dict(),
+        hidden_state=state.to_dict(),
+        summary="",
+        turn_count=0,
+        status=SessionStatus.active,
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+def get_session(db: Session, session_id: int) -> PracticeSession | None:
+    return db.get(PracticeSession, session_id)
+
+
+def _history(db: Session, session_id: int) -> list[dict]:
+    rows = db.execute(
+        select(Turn).where(Turn.session_id == session_id).order_by(Turn.turn_no)
+    ).scalars().all()
+    return [{"role": t.role, "content": t.content} for t in rows]
+
+
+def _personality_dynamics(personality_key: str) -> dict:
+    pers = PERSONALITIES.get(personality_key)
+    return pers.dynamics if pers else {}
+
+
+def handle_turn(db: Session, session_id: int, utterance: str, reveal: bool = False) -> dict:
+    session = db.get(PracticeSession, session_id)
+    if session is None:
+        raise PracticeError("会话不存在")
+    if session.status == SessionStatus.ended:
+        raise PracticeError("会话已结束")
+
+    safety = get_content_safety()
+    in_check = safety.check_input(utterance)
+    next_turn_no = session.turn_count * 2 + 1
+
+    # 输入命中敏感词：拒绝本轮，不推进状态
+    if not in_check.allowed:
+        db.add(
+            Turn(
+                session_id=session.id,
+                turn_no=next_turn_no,
+                role="sales",
+                content=in_check.filtered_text,
+                hidden_state_snapshot=session.hidden_state,
+            )
+        )
+        db.commit()
+        return {
+            "session_id": session.id,
+            "turn_no": next_turn_no,
+            "reply": "（系统提示：你的发言包含不当内容，请文明沟通）",
+            "strategy": Strategy.cooperate.value,
+            "ended": False,
+            "outcome": None,
+            "blocked": True,
+            "hidden_state": session.hidden_state if reveal else None,
+        }
+
+    state = HiddenState.from_dict(session.hidden_state)
+    history = _history(db, session_id)
+
+    # 记录销售发言
+    db.add(
+        Turn(
+            session_id=session.id,
+            turn_no=next_turn_no,
+            role="sales",
+            content=utterance,
+            hidden_state_snapshot=state.to_dict(),
+        )
+    )
+
+    # 分析 -> 状态推演
+    analysis = analyzer.analyze_sales_move(utterance, has_objection=bool(state.objection_stack))
+    state = apply_move(state, analysis, _personality_dynamics(session.personality))
+
+    # 选策略；必要时提出新异议
+    strategy = select_strategy(state, session.personality)
+    if strategy == Strategy.object and not state.objection_stack:
+        new_obj = maybe_new_objection(state, session.scene)
+        if new_obj:
+            state.objection_stack.append(new_obj)
+
+    # 生成客户回复 + 输出审核
+    history_with_sales = history + [{"role": "sales", "content": utterance}]
+    raw_reply = customer.generate_customer_reply(
+        session.persona, state, strategy, window(history_with_sales), utterance
+    )
+    out_check = safety.check_output(raw_reply)
+    reply = out_check.filtered_text
+
+    # 记录客户回复
+    ai_turn_no = next_turn_no + 1
+    db.add(
+        Turn(
+            session_id=session.id,
+            turn_no=ai_turn_no,
+            role="ai_customer",
+            content=reply,
+            strategy=strategy.value,
+            hidden_state_snapshot=state.to_dict(),
+        )
+    )
+
+    # 更新会话
+    session.turn_count += 1
+    session.hidden_state = state.to_dict()
+    if should_refresh_summary(session.turn_count):
+        session.summary = rolling_summary(
+            history_with_sales + [{"role": "ai_customer", "content": reply}], session.summary
+        )
+
+    ended, outcome = should_end(state, session.turn_count, MAX_TURNS)
+    if ended:
+        session.status = SessionStatus.ended
+        session.outcome = outcome.value
+        session.ended_at = datetime.now(timezone.utc)
+
+    db.commit()
+
+    return {
+        "session_id": session.id,
+        "turn_no": ai_turn_no,
+        "reply": reply,
+        "strategy": strategy.value,
+        "ended": ended,
+        "outcome": outcome.value if ended else None,
+        "blocked": False,
+        "hidden_state": state.to_dict() if reveal else None,
+    }

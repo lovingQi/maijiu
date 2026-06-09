@@ -1,0 +1,51 @@
+"""应用配置：从环境变量 / .env 读取（pydantic-settings）。"""
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # 应用
+    app_name: str = "sales-ai-coach"
+    app_env: str = "dev"
+    app_host: str = "0.0.0.0"
+    app_port: int = 8000
+    log_level: str = "INFO"
+
+    # 数据库 / 缓存
+    database_url: str = "postgresql+psycopg://coach:coach_pwd@localhost:5432/coach"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # 向量维度（与所选 Embedding 模型一致）
+    embedding_dim: int = 1024
+
+    # Embedding 服务（OpenAI 兼容；缺省 Key 时回退本地占位实现）
+    embedding_api_key: str = ""
+    embedding_base_url: str = ""
+    embedding_model: str = ""
+
+    # Rerank 服务（缺省 Key 时回退 passthrough）
+    rerank_api_key: str = ""
+    rerank_base_url: str = ""
+    rerank_model: str = ""
+
+    # 检索参数
+    retrieval_top_k: int = 5  # 最终返回数（合同 §3.1 Top-5）
+    retrieval_candidate_k: int = 20  # 各路召回候选数
+    chunk_max_chars: int = 600  # 切片最大字符数
+    chunk_overlap_chars: int = 80  # 切片重叠字符数
+
+    # 语音首音延迟目标（秒，合同约定值）
+    voice_first_audio_target_seconds: float = 3.0
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
