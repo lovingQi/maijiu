@@ -53,6 +53,7 @@ class Turn(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     strategy: Mapped[str | None] = mapped_column(String(32), nullable=True)
     hidden_state_snapshot: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

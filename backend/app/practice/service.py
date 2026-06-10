@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -213,7 +214,12 @@ def handle_turn(
     state = HiddenState.from_dict(cached_state if cached_state is not None else session.hidden_state)
     history = _history(db, session_id)
 
-    # 记录销售发言
+    # 分析（先算，便于落库复用，避免战报阶段重复调 LLM）
+    analysis = analyzer.analyze_sales_move(
+        utterance, has_objection=bool(state.objection_stack), model=model, heuristic=heuristic
+    )
+
+    # 记录销售发言（含本轮分析，供战报复用）
     db.add(
         Turn(
             session_id=session.id,
@@ -221,13 +227,11 @@ def handle_turn(
             role="sales",
             content=utterance,
             hidden_state_snapshot=state.to_dict(),
+            analysis=asdict(analysis),
         )
     )
 
-    # 分析 -> 状态推演
-    analysis = analyzer.analyze_sales_move(
-        utterance, has_objection=bool(state.objection_stack), model=model, heuristic=heuristic
-    )
+    # 状态推演
     state = apply_move(state, analysis, _personality_dynamics(session.personality))
 
     # 选策略；必要时提出新异议

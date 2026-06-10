@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.practice import analyzer
 from app.practice.models import PracticeSession, Turn
+from app.practice.state import SalesMoveAnalysis
 from app.scoring import report as report_builder
 from app.scoring import scorer
 from app.scoring.deal import judge_deal
@@ -101,7 +102,15 @@ def evaluate_session(db: Session, session_id: int) -> dict:
             raised.add(obj)
         if t.role == "sales":
             has_obj = bool(snap.get("objection_stack"))
-            analysis = analyzer.analyze_sales_move(t.content, has_objection=has_obj)
+            if t.analysis:
+                # 复用陪练当轮已算分析，避免战报阶段逐轮重复调 LLM
+                try:
+                    analysis = SalesMoveAnalysis(**t.analysis)
+                except (TypeError, ValueError):
+                    analysis = analyzer.analyze_sales_move(t.content, has_objection=has_obj)
+            else:
+                # 历史旧会话无落库分析：仍用 LLM 逐轮分析
+                analysis = analyzer.analyze_sales_move(t.content, has_objection=has_obj)
             per_turn.append({"turn_no": t.turn_no, "text": t.content, "analysis": analysis})
         else:
             ai_snapshots.append({"turn_no": t.turn_no, "state": snap})
