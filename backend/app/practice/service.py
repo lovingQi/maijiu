@@ -112,6 +112,15 @@ def list_sessions(
     return total, items
 
 
+def get_turns(db: Session, session_id: int) -> list[Turn]:
+    """返回某会话的全部轮次（按 turn_no 升序），供恢复对话与历史查看。"""
+    return list(
+        db.execute(
+            select(Turn).where(Turn.session_id == session_id).order_by(Turn.turn_no)
+        ).scalars().all()
+    )
+
+
 def _history(db: Session, session_id: int) -> list[dict]:
     rows = db.execute(
         select(Turn).where(Turn.session_id == session_id).order_by(Turn.turn_no)

@@ -11,6 +11,7 @@ import {
   SlidersOutlined,
   AuditOutlined,
   SafetyOutlined,
+  TeamOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -21,6 +22,7 @@ import HistoryPage from './pages/HistoryPage.jsx'
 import ScoreConfigPage from './pages/ScoreConfigPage.jsx'
 import AuditLogPage from './pages/AuditLogPage.jsx'
 import SensitiveWordPage from './pages/SensitiveWordPage.jsx'
+import UserAdminPage from './pages/UserAdminPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import { auth } from './api.js'
 
@@ -41,6 +43,8 @@ const MANAGE_CHILDREN = [
   { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
   { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
 ]
+// 仅 admin 的用户管理
+const ADMIN_USER_CHILD = { key: '/users', icon: <TeamOutlined />, label: '用户管理' }
 
 export default function App() {
   const navigate = useNavigate()
@@ -60,8 +64,10 @@ export default function App() {
 
   const role = auth.role()
   const canManage = role === 'admin' || role === 'trainer'
+  const isAdmin = role === 'admin'
+  const manageChildren = isAdmin ? [...MANAGE_CHILDREN, ADMIN_USER_CHILD] : MANAGE_CHILDREN
   const menuItems = canManage
-    ? [...USER_ITEMS, { key: 'manage', icon: <SettingOutlined />, label: '管理后台', children: MANAGE_CHILDREN }]
+    ? [...USER_ITEMS, { key: 'manage', icon: <SettingOutlined />, label: '管理后台', children: manageChildren }]
     : USER_ITEMS
 
   const logout = () => {
@@ -119,6 +125,7 @@ export default function App() {
             {canManage && <Route path="/audit" element={<AuditLogPage />} />}
             {canManage && <Route path="/sensitive" element={<SensitiveWordPage />} />}
             {canManage && <Route path="/metering" element={<MeteringPage />} />}
+            {isAdmin && <Route path="/users" element={<UserAdminPage />} />}
             <Route path="*" element={<Navigate to="/practice" replace />} />
           </Routes>
         </Content>

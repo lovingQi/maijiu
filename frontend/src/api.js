@@ -59,6 +59,7 @@ export const api = {
     const q = new URLSearchParams(params).toString()
     return request(`/practice/sessions${q ? '?' + q : ''}`)
   },
+  getSessionTurns: (id) => request(`/practice/sessions/${id}/turns`),
   sendMessage: (id, content, reveal, model, thinking) =>
     request(`/practice/sessions/${id}/messages?reveal=${reveal ? 'true' : 'false'}`, {
       method: 'POST',
@@ -116,4 +117,13 @@ export const api = {
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   me: () => request('/auth/me'),
+  // 用户管理（仅 admin）
+  listUsers: () => request('/auth/users'),
+  createUser: (body) => request('/auth/users', { method: 'POST', body: JSON.stringify(body) }),
+  setUserPassword: (id, password) =>
+    request(`/auth/users/${id}/password`, { method: 'PATCH', body: JSON.stringify({ password }) }),
+  setUserRole: (id, role) =>
+    request(`/auth/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+  setUserActive: (id, active) =>
+    request(`/auth/users/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) }),
 }

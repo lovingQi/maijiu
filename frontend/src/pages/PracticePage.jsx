@@ -12,6 +12,7 @@ import {
   Descriptions,
   Divider,
   Tooltip,
+  Tabs,
 } from 'antd'
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
 import { api, auth } from '../api.js'
@@ -23,6 +24,23 @@ const OUTCOME = {
   undecided: { color: 'default', label: '未决' },
 }
 
+const TABS_KEY = 'coach_practice_tabs'
+
+// 由后端轮次重建前端消息（ai_customer -> customer）
+function turnsToMessages(turns) {
+  return (turns || []).map((t) =>
+    t.role === 'sales'
+      ? { role: 'sales', content: t.content }
+      : { role: 'customer', content: t.content, strategy: t.strategy },
+  )
+}
+function lastStateOf(turns) {
+  for (let i = (turns || []).length - 1; i >= 0; i--) {
+    if (turns[i].role === 'ai_customer' && turns[i].hidden_state) return turns[i].hidden_state
+  }
+  return null
+}
+
 export default function PracticePage() {
   const [scene, setScene] = useState('')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
@@ -32,26 +50,31 @@ export default function PracticePage() {
   const [voices, setVoices] = useState([])
   const [voice, setVoice] = useState('zh-female-warm')
   const [reveal, setReveal] = useState(true)
-  const [session, setSession] = useState(null)
-  const [messages, setMessages] = useState([])
-  const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [ended, setEnded] = useState(false)
-  const [outcome, setOutcome] = useState(null)
-  const [lastState, setLastState] = useState(null)
-  const [report, setReport] = useState(null)
-  const [recording, setRecording] = useState(false)
   const [voiceReady, setVoiceReady] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [input, setInput] = useState('')
+
+  // 多会话：convs 按 session.id 存对话；openIds 为打开的标签；activeId 当前激活
+  const [convs, setConvs] = useState({})
+  const [openIds, setOpenIds] = useState([])
+  const [activeId, setActiveId] = useState(null)
+  const [activeSessions, setActiveSessions] = useState([])
+
   const recStart = useRef(0)
   const wsRef = useRef(null)
   const recorderRef = useRef(null)
-  const sessionRef = useRef(null)
   const revealRef = useRef(true)
   const audioChunksRef = useRef([])
   const voiceRef = useRef(null)
   const modelRef = useRef(null)
   const thinkingRef = useRef(false)
   const defaultModelRef = useRef('')
+  const recordingSessionRef = useRef(null)
+  const restoredRef = useRef(false)
+
+  const active = activeId != null ? convs[activeId] : null
+  const ended = active ? active.ended : false
 
   const modelOptions = modelItems
     .filter((m) => !thinking || m.think)
@@ -66,11 +89,17 @@ export default function PracticePage() {
     }
   }
 
+  const patchConv = (id, patch) =>
+    setConvs((prev) => {
+      const cur = prev[id]
+      if (!cur) return prev
+      const next = typeof patch === 'function' ? patch(cur) : patch
+      return { ...prev, [id]: { ...cur, ...next } }
+    })
+
+  // 初始化：拉取下拉数据 + 进行中会话，并按 localStorage 恢复已打开标签
   useEffect(() => {
-    api
-      .voiceStatus()
-      .then((s) => setVoiceReady(s.asr_ready))
-      .catch(() => setVoiceReady(false))
+    api.voiceStatus().then((s) => setVoiceReady(s.asr_ready)).catch(() => setVoiceReady(false))
     api
       .scenes()
       .then((list) =>
@@ -85,33 +114,76 @@ export default function PracticePage() {
         if (r.default) setModel(r.default)
       })
       .catch(() => {})
+    api.voices().then((r) => setVoices((r.voices || []).map((v) => ({ value: v.id, label: v.name })))).catch(() => {})
+
     api
-      .voices()
-      .then((r) => setVoices((r.voices || []).map((v) => ({ value: v.id, label: v.name }))))
+      .listSessions({ status: 'active', limit: 50 })
+      .then(async (r) => {
+        const items = r.items || []
+        setActiveSessions(items)
+        if (restoredRef.current) return
+        restoredRef.current = true
+        let saved = { openIds: [], activeId: null }
+        try {
+          saved = JSON.parse(localStorage.getItem(TABS_KEY)) || saved
+        } catch (e) {
+          /* ignore */
+        }
+        const valid = (saved.openIds || []).filter((id) => items.some((s) => s.id === id))
+        const restored = {}
+        for (const id of valid) {
+          const sess = items.find((s) => s.id === id)
+          try {
+            const tr = await api.getSessionTurns(id)
+            restored[id] = {
+              session: sess,
+              messages: turnsToMessages(tr.items),
+              ended: false,
+              outcome: null,
+              lastState: lastStateOf(tr.items),
+              report: null,
+            }
+          } catch (e) {
+            /* skip */
+          }
+        }
+        const ids = Object.keys(restored).map(Number)
+        setConvs(restored)
+        setOpenIds(ids)
+        setActiveId(ids.includes(saved.activeId) ? saved.activeId : ids[0] ?? null)
+      })
       .catch(() => {})
+
     return () => {
       if (wsRef.current) wsRef.current.close()
     }
   }, [])
 
+  // 同步 refs 供 WS 回调使用
   useEffect(() => {
-    sessionRef.current = session
     revealRef.current = reveal
     voiceRef.current = voice
     modelRef.current = model
     thinkingRef.current = thinking
-  }, [session, reveal, voice, model, thinking])
+  }, [reveal, voice, model, thinking])
+
+  // 持久化打开的标签
+  useEffect(() => {
+    if (!restoredRef.current) return
+    localStorage.setItem(TABS_KEY, JSON.stringify({ openIds, activeId }))
+  }, [openIds, activeId])
 
   const start = async () => {
     setLoading(true)
     try {
       const s = await api.startSession({ scene_key: scene || null })
-      setSession(s)
-      setMessages([])
-      setEnded(false)
-      setOutcome(null)
-      setReport(null)
-      setLastState(null)
+      setConvs((prev) => ({
+        ...prev,
+        [s.id]: { session: s, messages: [], ended: false, outcome: null, lastState: null, report: null },
+      }))
+      setOpenIds((prev) => [...prev.filter((id) => id !== s.id), s.id])
+      setActiveId(s.id)
+      setActiveSessions((prev) => [s, ...prev.filter((x) => x.id !== s.id)])
       message.success(`开始陪练：${s.display_name}（${s.personality_name} · ${s.scene_name}）`)
     } catch (e) {
       message.error('开局失败：' + e.message)
@@ -120,23 +192,63 @@ export default function PracticePage() {
     }
   }
 
+  const openExisting = async (id) => {
+    if (openIds.includes(id)) {
+      setActiveId(id)
+      return
+    }
+    const sess = activeSessions.find((s) => s.id === id)
+    if (!sess) return
+    try {
+      const tr = await api.getSessionTurns(id)
+      setConvs((prev) => ({
+        ...prev,
+        [id]: {
+          session: sess,
+          messages: turnsToMessages(tr.items),
+          ended: false,
+          outcome: null,
+          lastState: lastStateOf(tr.items),
+          report: null,
+        },
+      }))
+      setOpenIds((prev) => [...prev, id])
+      setActiveId(id)
+    } catch (e) {
+      message.error('打开会话失败：' + e.message)
+    }
+  }
+
+  // 关闭标签：仅从界面移除，会话仍进行中，可再打开
+  const closeTab = (id) => {
+    setOpenIds((prev) => {
+      const next = prev.filter((x) => x !== id)
+      setActiveId((cur) => (cur === id ? next[next.length - 1] ?? null : cur))
+      return next
+    })
+    setConvs((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+
   const send = async () => {
     const content = input.trim()
-    if (!content || !session) return
+    if (!content || !active || ended) return
+    const id = activeId
     setInput('')
-    setMessages((m) => [...m, { role: 'sales', content }])
+    patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content }] }))
     setLoading(true)
     try {
-      const r = await api.sendMessage(session.id, content, reveal, model, thinking)
-      setMessages((m) => [
-        ...m,
-        { role: 'customer', content: r.reply, strategy: r.strategy, blocked: r.blocked },
-      ])
-      if (r.hidden_state) setLastState(r.hidden_state)
-      if (r.ended) {
-        setEnded(true)
-        setOutcome(r.outcome)
-      }
+      const r = await api.sendMessage(id, content, reveal, model, thinking)
+      patchConv(id, (c) => ({
+        messages: [...c.messages, { role: 'customer', content: r.reply, strategy: r.strategy, blocked: r.blocked }],
+        lastState: r.hidden_state || c.lastState,
+        ended: r.ended ? true : c.ended,
+        outcome: r.ended ? r.outcome : c.outcome,
+      }))
+      if (r.ended) setActiveSessions((prev) => prev.filter((s) => s.id !== id))
     } catch (e) {
       message.error('发送失败：' + e.message)
     } finally {
@@ -145,10 +257,11 @@ export default function PracticePage() {
   }
 
   const evaluate = async () => {
+    const id = activeId
     setLoading(true)
     try {
-      const rep = await api.evaluate(session.id)
-      setReport(rep)
+      const rep = await api.evaluate(id)
+      patchConv(id, { report: rep })
       message.success('战报已生成')
     } catch (e) {
       message.error('评估失败：' + e.message)
@@ -158,12 +271,13 @@ export default function PracticePage() {
   }
 
   const endLocal = async () => {
-    if (!session) return
+    const id = activeId
+    if (!id) return
     setLoading(true)
     try {
-      const s = await api.endSession(session.id)
-      setEnded(true)
-      setOutcome(s.outcome)
+      const s = await api.endSession(id)
+      patchConv(id, { ended: true, outcome: s.outcome })
+      setActiveSessions((prev) => prev.filter((x) => x.id !== id))
       message.success('本局已结束，可生成战报')
     } catch (e) {
       message.error('结束失败：' + e.message)
@@ -199,19 +313,18 @@ export default function PracticePage() {
       }
       sock.onmessage = (ev) => {
         const msg = JSON.parse(ev.data)
+        const id = recordingSessionRef.current
         if (msg.type === 'asr') {
-          setMessages((m) => [...m, { role: 'sales', content: msg.text }])
+          patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content: msg.text }] }))
         } else if (msg.type === 'reply_text') {
           audioChunksRef.current = []
-          setMessages((m) => [
-            ...m,
-            { role: 'customer', content: msg.reply, strategy: msg.strategy, blocked: msg.blocked },
-          ])
-          if (msg.hidden_state) setLastState(msg.hidden_state)
-          if (msg.ended) {
-            setEnded(true)
-            setOutcome(msg.outcome)
-          }
+          patchConv(id, (c) => ({
+            messages: [...c.messages, { role: 'customer', content: msg.reply, strategy: msg.strategy, blocked: msg.blocked }],
+            lastState: msg.hidden_state || c.lastState,
+            ended: msg.ended ? true : c.ended,
+            outcome: msg.ended ? msg.outcome : c.outcome,
+          }))
+          if (msg.ended) setActiveSessions((prev) => prev.filter((s) => s.id !== id))
         } else if (msg.type === 'audio_chunk') {
           audioChunksRef.current.push(msg.audio)
         } else if (msg.type === 'reply_done') {
@@ -228,7 +341,7 @@ export default function PracticePage() {
     })
 
   const voiceDown = async () => {
-    if (!session || ended) return
+    if (!active || ended) return
     let ws
     try {
       ws = await ensureWs()
@@ -236,17 +349,17 @@ export default function PracticePage() {
       message.error('语音通道连接失败，请使用文字对练。')
       return
     }
+    recordingSessionRef.current = activeId
     setRecording(true)
     recStart.current = Date.now()
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const recorder = new MediaRecorder(stream)
       recorderRef.current = recorder
-      // 通知服务端开始接收音频分片（流式上行）
       ws.send(
         JSON.stringify({
           type: 'audio_start',
-          session_id: sessionRef.current.id,
+          session_id: activeId,
           format: 'webm',
           voice: voiceRef.current,
           reveal: revealRef.current,
@@ -263,7 +376,7 @@ export default function PracticePage() {
         stream.getTracks().forEach((t) => t.stop())
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'audio_end' }))
       }
-      recorder.start(250) // 每 250ms 产出一帧，边录边传
+      recorder.start(250)
     } catch (e) {
       setRecording(false)
       message.warning('无法访问麦克风，请使用文字对练。')
@@ -275,8 +388,12 @@ export default function PracticePage() {
     setRecording(false)
     const recorder = recorderRef.current
     if (!recorder || recorder.state === 'inactive') return
-    recorder.stop() // 触发 onstop -> 发送 audio_end
+    recorder.stop()
   }
+
+  const reopenOptions = activeSessions
+    .filter((s) => !openIds.includes(s.id))
+    .map((s) => ({ value: s.id, label: `#${s.id} ${s.display_name} · ${s.personality_name}` }))
 
   return (
     <div>
@@ -285,35 +402,24 @@ export default function PracticePage() {
           <span>场景：</span>
           <Select value={scene} onChange={setScene} options={scenes} style={{ width: 140 }} />
           <span>模型：</span>
-          <Select
-            value={model}
-            onChange={setModel}
-            options={modelOptions}
-            style={{ width: 180 }}
-            placeholder="默认主力"
-          />
+          <Select value={model} onChange={setModel} options={modelOptions} style={{ width: 180 }} placeholder="默认主力" />
           <span>思考：</span>
           <Switch checked={thinking} onChange={onToggleThinking} />
           <span>音色：</span>
-          <Select
-            value={voice}
-            onChange={setVoice}
-            options={voices}
-            style={{ width: 160 }}
-            placeholder="默认音色"
-          />
+          <Select value={voice} onChange={setVoice} options={voices} style={{ width: 160 }} placeholder="默认音色" />
           <span>教学模式（看隐藏状态）：</span>
           <Switch checked={reveal} onChange={setReveal} />
           <Button type="primary" loading={loading} onClick={start}>
-            {session ? '重新开始' : '开始陪练'}
+            开始陪练
           </Button>
-          {session && (
-            <Tag color="purple">
-              客户：{session.display_name} · {session.personality_name} · {session.scene_name}
-            </Tag>
-          )}
-          {ended && (
-            <Tag color={OUTCOME[outcome]?.color}>本局结束：{OUTCOME[outcome]?.label}</Tag>
+          {reopenOptions.length > 0 && (
+            <Select
+              value={null}
+              onChange={openExisting}
+              options={reopenOptions}
+              style={{ width: 220 }}
+              placeholder={`打开进行中会话(${reopenOptions.length})`}
+            />
           )}
           <Tag color={voiceReady ? 'green' : 'default'}>
             语音：{voiceReady ? '实时(ASR/TTS 已接入)' : '占位(将自动降级为文字)'}
@@ -321,110 +427,146 @@ export default function PracticePage() {
         </Space>
       </Card>
 
-      {!session ? (
+      {openIds.length === 0 ? (
         <Card style={{ marginTop: 16 }}>
-          <Empty description="点击「开始陪练」生成一位 AI 客户，开始多轮对练" />
+          <Empty description="点击「开始陪练」生成一位 AI 客户；可同时与多位客户对练，切走/刷新都不会丢失" />
         </Card>
       ) : (
-        <Card style={{ marginTop: 16 }} bodyStyle={{ display: 'flex', gap: 16 }}>
-          <div style={{ flex: 1 }}>
-            <div
-              style={{
-                minHeight: 320,
-                maxHeight: 420,
-                overflowY: 'auto',
-                padding: 8,
-                background: '#fafafa',
-                borderRadius: 8,
-              }}
-            >
-              {messages.length === 0 && <Empty description="向客户开口吧" />}
-              {messages.map((m, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    justifyContent: m.role === 'sales' ? 'flex-end' : 'flex-start',
-                    margin: '8px 0',
-                  }}
-                >
-                  <div
-                    style={{
-                      maxWidth: '72%',
-                      padding: '8px 12px',
-                      borderRadius: 10,
-                      background: m.role === 'sales' ? '#7c1f2b' : '#fff',
-                      color: m.role === 'sales' ? '#fff' : '#000',
-                      border: m.role === 'sales' ? 'none' : '1px solid #eee',
-                    }}
-                  >
-                    {m.role === 'customer' && m.strategy && (
-                      <Tag style={{ marginBottom: 4 }}>{m.strategy}</Tag>
-                    )}
-                    <div>{m.content}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <Space.Compact style={{ width: '100%', marginTop: 12 }}>
-              <Input
-                placeholder={ended ? '本局已结束' : '输入你的销售话术…'}
-                value={input}
-                disabled={ended}
-                onChange={(e) => setInput(e.target.value)}
-                onPressEnter={send}
-              />
-              <Button
-                icon={<AudioOutlined />}
-                danger={recording}
-                disabled={ended}
-                onMouseDown={voiceDown}
-                onMouseUp={voiceUp}
-                onMouseLeave={voiceUp}
-              >
-                {recording ? '松开结束' : '按住说话'}
-              </Button>
-              <Button type="primary" icon={<SendOutlined />} disabled={ended} loading={loading} onClick={send}>
-                发送
-              </Button>
-            </Space.Compact>
-
-            {session && !ended && (
-              <Tooltip title="建议进行 ≥6 轮再结束，评分更可靠（不强制）">
-                <Button style={{ marginTop: 12 }} onClick={endLocal} loading={loading}>
-                  结束本局
-                </Button>
-              </Tooltip>
-            )}
-            {ended && (
-              <Button type="primary" ghost style={{ marginTop: 12 }} onClick={evaluate} loading={loading}>
-                生成战报
-              </Button>
-            )}
-          </div>
-
-          {reveal && lastState && (
-            <div style={{ width: 200 }}>
-              <Descriptions title="隐藏状态" column={1} size="small" bordered>
-                <Descriptions.Item label="信任">{lastState.trust}</Descriptions.Item>
-                <Descriptions.Item label="情绪">{lastState.emotion}</Descriptions.Item>
-                <Descriptions.Item label="购买意愿">{lastState.purchase_intent}</Descriptions.Item>
-                <Descriptions.Item label="异议栈">
-                  {(lastState.objection_stack || []).join('、') || '无'}
-                </Descriptions.Item>
-              </Descriptions>
-            </div>
-          )}
+        <Card style={{ marginTop: 16 }}>
+          <Tabs
+            type="editable-card"
+            hideAdd
+            activeKey={activeId != null ? String(activeId) : undefined}
+            onChange={(k) => setActiveId(Number(k))}
+            onEdit={(targetKey, action) => {
+              if (action === 'remove') closeTab(Number(targetKey))
+            }}
+            items={openIds.map((id) => {
+              const c = convs[id]
+              const s = c?.session
+              return {
+                key: String(id),
+                label: s ? `${s.display_name}·${s.personality_name}${c.ended ? '（已结束）' : ''}` : `#${id}`,
+                children: c ? renderConversation(id, c) : null,
+              }
+            })}
+          />
         </Card>
       )}
 
-      {report && (
+      {active && active.report && (
         <>
           <Divider>复盘战报</Divider>
-          <ReportView report={report} />
+          <ReportView report={active.report} />
         </>
       )}
     </div>
   )
+
+  function renderConversation(id, c) {
+    const isEnded = c.ended
+    return (
+      <div style={{ display: 'flex', gap: 16 }}>
+        <div style={{ flex: 1 }}>
+          <Space wrap style={{ marginBottom: 8 }}>
+            <Tag color="purple">
+              客户：{c.session.display_name} · {c.session.personality_name} · {c.session.scene_name}
+            </Tag>
+            {isEnded && <Tag color={OUTCOME[c.outcome]?.color}>本局结束：{OUTCOME[c.outcome]?.label}</Tag>}
+          </Space>
+          <div
+            style={{
+              minHeight: 320,
+              maxHeight: 420,
+              overflowY: 'auto',
+              padding: 8,
+              background: '#fafafa',
+              borderRadius: 8,
+            }}
+          >
+            {c.messages.length === 0 && <Empty description="向客户开口吧" />}
+            {c.messages.map((m, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  justifyContent: m.role === 'sales' ? 'flex-end' : 'flex-start',
+                  margin: '8px 0',
+                }}
+              >
+                <div
+                  style={{
+                    maxWidth: '72%',
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: m.role === 'sales' ? '#7c1f2b' : '#fff',
+                    color: m.role === 'sales' ? '#fff' : '#000',
+                    border: m.role === 'sales' ? 'none' : '1px solid #eee',
+                  }}
+                >
+                  {m.role === 'customer' && m.strategy && <Tag style={{ marginBottom: 4 }}>{m.strategy}</Tag>}
+                  <div>{m.content}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <Space.Compact style={{ width: '100%', marginTop: 12 }}>
+            <Input
+              placeholder={isEnded ? '本局已结束' : '输入你的销售话术…'}
+              value={id === activeId ? input : ''}
+              disabled={isEnded || id !== activeId}
+              onChange={(e) => setInput(e.target.value)}
+              onPressEnter={send}
+            />
+            <Button
+              icon={<AudioOutlined />}
+              danger={recording}
+              disabled={isEnded || id !== activeId}
+              onMouseDown={voiceDown}
+              onMouseUp={voiceUp}
+              onMouseLeave={voiceUp}
+            >
+              {recording ? '松开结束' : '按住说话'}
+            </Button>
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              disabled={isEnded || id !== activeId}
+              loading={loading}
+              onClick={send}
+            >
+              发送
+            </Button>
+          </Space.Compact>
+
+          {!isEnded && (
+            <Tooltip title="建议进行 ≥6 轮再结束，评分更可靠（不强制）">
+              <Button style={{ marginTop: 12 }} onClick={endLocal} loading={loading}>
+                结束本局
+              </Button>
+            </Tooltip>
+          )}
+          {isEnded && (
+            <Button type="primary" ghost style={{ marginTop: 12 }} onClick={evaluate} loading={loading}>
+              生成战报
+            </Button>
+          )}
+        </div>
+
+        {reveal && c.lastState && (
+          <div style={{ width: 200 }}>
+            <Descriptions title="隐藏状态" column={1} size="small" bordered>
+              <Descriptions.Item label="信任">{c.lastState.trust}</Descriptions.Item>
+              <Descriptions.Item label="情绪">{c.lastState.emotion}</Descriptions.Item>
+              <Descriptions.Item label="购买意愿">{c.lastState.purchase_intent}</Descriptions.Item>
+              <Descriptions.Item label="异议栈">
+                {(c.lastState.objection_stack || []).join('、') || '无'}
+              </Descriptions.Item>
+            </Descriptions>
+          </div>
+        )}
+      </div>
+    )
+  }
 }

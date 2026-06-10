@@ -32,6 +32,20 @@ class SceneInfo(BaseModel):
     name: str
 
 
+class TurnRead(BaseModel):
+    turn_no: int
+    role: str
+    content: str
+    strategy: str | None = None
+    hidden_state: dict | None = None
+    created_at: datetime
+
+
+class TurnList(BaseModel):
+    session_id: int
+    items: list[TurnRead]
+
+
 class MessageRequest(BaseModel):
     content: str = Field(..., min_length=1, description="销售本轮发言")
     model: str | None = Field(default=None, description="本轮使用的模型 id；留空用默认主力")

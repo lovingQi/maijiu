@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Drawer, Space, Switch, message } from 'antd'
+import { Card, Table, Tag, Button, Drawer, Space, Switch, Tabs, Spin, message } from 'antd'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
+import ConversationView from '../components/ConversationView.jsx'
 
 const OUTCOME = {
   deal: { color: 'success', label: '成交' },
@@ -22,6 +23,8 @@ export default function HistoryPage() {
   const [report, setReport] = useState(null)
   const [current, setCurrent] = useState(null)
   const [repLoading, setRepLoading] = useState(false)
+  const [turns, setTurns] = useState([])
+  const [turnsLoading, setTurnsLoading] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -45,16 +48,20 @@ export default function HistoryPage() {
   const openReport = async (row) => {
     setCurrent(row)
     setReport(null)
+    setTurns([])
     setDrawer(true)
     setRepLoading(true)
-    try {
-      const rep = await api.getReport(row.id)
-      setReport(rep)
-    } catch (e) {
-      setReport(null)
-    } finally {
-      setRepLoading(false)
-    }
+    setTurnsLoading(true)
+    api
+      .getReport(row.id)
+      .then((rep) => setReport(rep))
+      .catch(() => setReport(null))
+      .finally(() => setRepLoading(false))
+    api
+      .getSessionTurns(row.id)
+      .then((r) => setTurns(r.items || []))
+      .catch(() => setTurns([]))
+      .finally(() => setTurnsLoading(false))
   }
 
   const evaluate = async () => {
@@ -122,21 +129,37 @@ export default function HistoryPage() {
       <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
       <Drawer
-        title={current ? `战报 · 会话 #${current.id}` : '战报'}
+        title={current ? `会话 #${current.id}` : '会话'}
         open={drawer}
         width={680}
         onClose={() => setDrawer(false)}
       >
-        {report ? (
-          <ReportView report={report} />
-        ) : (
-          <Space direction="vertical">
-            <span>该会话尚无战报。</span>
-            <Button type="primary" loading={repLoading} onClick={evaluate}>
-              生成战报
-            </Button>
-          </Space>
-        )}
+        <Tabs
+          defaultActiveKey="report"
+          items={[
+            {
+              key: 'report',
+              label: '战报',
+              children: report ? (
+                <ReportView report={report} />
+              ) : repLoading ? (
+                <Spin />
+              ) : (
+                <Space direction="vertical">
+                  <span>该会话尚无战报。</span>
+                  <Button type="primary" loading={repLoading} onClick={evaluate}>
+                    生成战报
+                  </Button>
+                </Space>
+              ),
+            },
+            {
+              key: 'conversation',
+              label: '对话过程',
+              children: turnsLoading ? <Spin /> : <ConversationView turns={turns} showState />,
+            },
+          ]}
+        />
       </Drawer>
     </Card>
   )

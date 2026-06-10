@@ -3,13 +3,31 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import service
-from app.auth.deps import get_current_user
-from app.auth.models import User
-from app.auth.schemas import LoginRequest, TokenResponse, UserRead
+from app.auth.deps import get_current_user, require_role
+from app.auth.models import User, UserRole
+from app.auth.schemas import (
+    ActiveUpdate,
+    LoginRequest,
+    PasswordReset,
+    RoleUpdate,
+    TokenResponse,
+    UserCreate,
+    UserList,
+    UserRead,
+)
 from app.auth.security import create_access_token
 from app.db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_admin = require_role("admin")
+
+
+def _parse_role(role: str) -> UserRole:
+    try:
+        return UserRole(role)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="角色非法（仅 admin / trainer / sales）")
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -27,3 +45,76 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 def me(user: User = Depends(get_current_user)):
     role = user.role.value if hasattr(user.role, "value") else str(user.role)
     return UserRead(id=user.id, username=user.username, role=role, active=user.active)
+
+
+# ===== 用户管理（仅 admin）=====
+
+
+@router.get("/users", response_model=UserList, dependencies=[Depends(_admin)])
+def list_users(db: Session = Depends(get_db)):
+    rows = service.list_users(db)
+    return UserList(total=len(rows), items=rows)
+
+
+@router.post("/users", response_model=UserRead, status_code=201, dependencies=[Depends(_admin)])
+def create_user(payload: UserCreate, db: Session = Depends(get_db)):
+    role = _parse_role(payload.role)
+    try:
+        return service.create_user(db, payload.username, payload.password, role)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.patch(
+    "/users/{user_id}/password", response_model=UserRead, dependencies=[Depends(_admin)]
+)
+def reset_password(user_id: int, payload: PasswordReset, db: Session = Depends(get_db)):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return service.set_password(db, target, payload.password)
+
+
+@router.patch("/users/{user_id}/role", response_model=UserRead)
+def update_role(
+    user_id: int,
+    payload: RoleUpdate,
+    db: Session = Depends(get_db),
+    current: User = Depends(_admin),
+):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    new_role = _parse_role(payload.role)
+    # 自我保护：不可降级自己；不可降级最后一个可用 admin
+    if target.id == current.id and new_role != UserRole.admin:
+        raise HTTPException(status_code=400, detail="不能修改自己的管理员角色")
+    if (
+        target.role == UserRole.admin
+        and new_role != UserRole.admin
+        and service.count_active_admins(db, exclude_id=target.id) == 0
+    ):
+        raise HTTPException(status_code=400, detail="必须至少保留一个可用管理员")
+    return service.set_role(db, target, new_role)
+
+
+@router.patch("/users/{user_id}/active", response_model=UserRead)
+def update_active(
+    user_id: int,
+    payload: ActiveUpdate,
+    db: Session = Depends(get_db),
+    current: User = Depends(_admin),
+):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    # 自我保护：不可停用自己；不可停用最后一个可用 admin
+    if not payload.active:
+        if target.id == current.id:
+            raise HTTPException(status_code=400, detail="不能停用自己")
+        if (
+            target.role == UserRole.admin
+            and service.count_active_admins(db, exclude_id=target.id) == 0
+        ):
+            raise HTTPException(status_code=400, detail="必须至少保留一个可用管理员")
+    return service.set_active(db, target, payload.active)

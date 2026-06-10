@@ -15,6 +15,8 @@ from app.practice.schemas import (
     SessionList,
     SessionRead,
     StartSessionRequest,
+    TurnList,
+    TurnRead,
 )
 
 router = APIRouter(prefix="/practice", tags=["practice"])
@@ -88,6 +90,32 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
     if s is None:
         raise HTTPException(status_code=404, detail="会话不存在")
     return _to_session_read(s)
+
+
+@router.get("/sessions/{session_id}/turns", response_model=TurnList)
+def get_turns(
+    session_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    s = service.get_session(db, session_id)
+    if s is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if s.user_id != user.username and user.role not in _MANAGER_ROLES:
+        raise HTTPException(status_code=403, detail="无权查看该会话")
+    rows = service.get_turns(db, session_id)
+    items = [
+        TurnRead(
+            turn_no=t.turn_no,
+            role=t.role,
+            content=t.content,
+            strategy=t.strategy,
+            hidden_state=t.hidden_state_snapshot,
+            created_at=t.created_at,
+        )
+        for t in rows
+    ]
+    return TurnList(session_id=session_id, items=items)
 
 
 @router.post(
