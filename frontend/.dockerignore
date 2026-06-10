@@ -1,0 +1,8 @@
+# 依赖与构建产物（构建阶段会重新 npm ci & build）
+node_modules/
+dist/
+.vite/
+
+# 杂项
+*.log
+.DS_Store

@@ -70,7 +70,7 @@ project1/
 
 ## 本地启动
 
-> 后端已容器化：`cp .env.example .env` 后 `docker compose up -d --build` 即可一键起 **PostgreSQL + Redis + 后端**（容器启动自动初始化库）。完整部署（含云端 Nginx/HTTPS）见 [部署文档](docs/部署文档.md)。下方为「宿主机裸跑后端」的开发调试流程。
+> **全栈已容器化**：`cp .env.example .env` 后 `docker compose up -d --build` 一键起 **前端 + 后端 + PostgreSQL + Redis**（容器启动自动初始化库、均开机自启）。浏览器访问 **http://localhost** 即可登录（默认 `admin/admin123`；80 端口被占用时设 `WEB_PORT`）。完整部署（含云端 Nginx/HTTPS）见 [部署文档](docs/部署文档.md)。下方为「宿主机裸跑」的开发调试流程。
 
 1. 准备环境变量：
 
@@ -158,6 +158,8 @@ env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest
 - ⏭️ 后续：S6 联调交付（需 Postgres + 各服务 Key 的真实环境）；语音首音≤3s 实测需甲方语音 Key
 
 ### 前端启动
+
+容器化部署后前端已在 **http://localhost**（无需手动起）。仅在需要**改前端代码热更新**时另起 Vite 开发服务器：
 
 ```bash
 cd frontend

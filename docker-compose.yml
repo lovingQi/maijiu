@@ -50,6 +50,15 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
 
+  frontend:
+    build: ./frontend
+    container_name: coach-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-80}:80"
+
 volumes:
   pg_data:
   redis_data:
