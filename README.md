@@ -4,6 +4,8 @@
 [`docs/一期技术方案与交付范围(合同版).md`](docs/一期技术方案与交付范围(合同版).md)，完整产品全景见
 [`docs/技术设计文档.md`](docs/技术设计文档.md)。
 
+交付文档：[部署文档](docs/部署文档.md)（含容器化一键部署与云端 Nginx/HTTPS）、[操作手册](docs/操作手册.md)（运维/培训部/销售三类读者）、[接口文档](docs/接口文档.md)（REST + WebSocket 语音协议）。
+
 ## 一期核心能力
 
 - 统一知识底座（结构化 + RAG 混合检索 + 重排）
@@ -67,6 +69,8 @@ project1/
 | D9 | **JWT + RBAC** 鉴权：admin/trainer/sales 三角色，管理类接口按角色保护，前端登录态 |
 
 ## 本地启动
+
+> 后端已容器化：`cp .env.example .env` 后 `docker compose up -d --build` 即可一键起 **PostgreSQL + Redis + 后端**（容器启动自动初始化库）。完整部署（含云端 Nginx/HTTPS）见 [部署文档](docs/部署文档.md)。下方为「宿主机裸跑后端」的开发调试流程。
 
 1. 准备环境变量：
 

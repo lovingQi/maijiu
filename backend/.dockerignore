@@ -1,0 +1,20 @@
+# 虚拟环境 / 缓存
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+
+# 测试与覆盖率
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 日志与密钥（运行时由 compose env_file 注入，不入镜像）
+*.log
+.env
+.env.local
+
+# 杂项
+.DS_Store

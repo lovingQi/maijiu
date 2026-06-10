@@ -32,6 +32,24 @@ services:
       timeout: 5s
       retries: 5
 
+  backend:
+    build: ./backend
+    container_name: coach-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # 容器网络内用服务名寻址（覆盖 .env 中的 localhost；应用 load_dotenv(override=False) 不会回写）
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-coach}:${POSTGRES_PASSWORD:-coach_pwd}@postgres:5432/${POSTGRES_DB:-coach}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+
 volumes:
   pg_data:
   redis_data:
