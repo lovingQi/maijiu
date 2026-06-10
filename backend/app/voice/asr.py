@@ -94,6 +94,12 @@ class PlaceholderASR(ASRProvider):
 _asr: ASRProvider | None = None
 
 
+def reset_asr_provider() -> None:
+    """清空 ASR 单例，下次按最新环境变量重建（供在线改 key 后即时生效）。"""
+    global _asr
+    _asr = None
+
+
 def get_asr_provider() -> ASRProvider:
     global _asr
     if _asr is None:

@@ -49,6 +49,10 @@ services:
         condition: service_healthy
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      # 挂载宿主 .env 进容器（路径与 config.py 解析的 parents[3]/.env 一致），
+      # 使「在线密钥管理」写回可持久化到宿主，重启后经 env_file 生效。
+      - ./.env:/.env
 
   frontend:
     build: ./frontend

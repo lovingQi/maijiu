@@ -103,6 +103,12 @@ class PlaceholderTTS(TTSProvider):
 _tts: TTSProvider | None = None
 
 
+def reset_tts_provider() -> None:
+    """清空 TTS 单例，下次按最新环境变量重建（供在线改 key 后即时生效）。"""
+    global _tts
+    _tts = None
+
+
 def get_tts_provider() -> TTSProvider:
     global _tts
     if _tts is None:

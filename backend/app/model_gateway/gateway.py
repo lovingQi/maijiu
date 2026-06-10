@@ -179,6 +179,12 @@ def _build_catalog() -> tuple[dict[str, LLMProvider], list[dict]]:
 _gateway: ModelGateway | None = None
 
 
+def reset_gateway() -> None:
+    """清空网关单例，下次 get_model_gateway() 按最新环境变量重建（供在线改 key 后即时生效）。"""
+    global _gateway
+    _gateway = None
+
+
 def get_model_gateway() -> ModelGateway:
     import os
 

@@ -1,6 +1,7 @@
 """API 路由聚合。后续各模块路由在此挂载。"""
 from fastapi import APIRouter
 
+from app.admin_config.router import router as admin_config_router
 from app.agent.router import router as qa_router
 from app.api.routes import health
 from app.auth.router import router as auth_router
@@ -25,3 +26,4 @@ api_router.include_router(metering_router)
 api_router.include_router(voice_router)
 api_router.include_router(safety_router)
 api_router.include_router(models_router)
+api_router.include_router(admin_config_router)

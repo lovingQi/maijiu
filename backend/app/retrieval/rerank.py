@@ -71,6 +71,12 @@ class PassthroughReranker(Reranker):
 _reranker: Reranker | None = None
 
 
+def reset_reranker() -> None:
+    """清空 Rerank 单例，下次按最新 settings 重建（供在线改 key 后即时生效）。"""
+    global _reranker
+    _reranker = None
+
+
 def get_reranker() -> Reranker:
     global _reranker
     if _reranker is not None:

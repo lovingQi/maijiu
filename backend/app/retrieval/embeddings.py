@@ -96,6 +96,12 @@ class LocalHashEmbeddingProvider(EmbeddingProvider):
 _provider: EmbeddingProvider | None = None
 
 
+def reset_embedding_provider() -> None:
+    """清空 Embedding 单例，下次按最新 settings 重建（供在线改 key 后即时生效）。"""
+    global _provider
+    _provider = None
+
+
 def get_embedding_provider() -> EmbeddingProvider:
     global _provider
     if _provider is not None:

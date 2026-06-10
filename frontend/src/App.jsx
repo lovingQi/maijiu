@@ -13,6 +13,7 @@ import {
   SafetyOutlined,
   TeamOutlined,
   ReadOutlined,
+  KeyOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -24,6 +25,7 @@ import ScoreConfigPage from './pages/ScoreConfigPage.jsx'
 import AuditLogPage from './pages/AuditLogPage.jsx'
 import SensitiveWordPage from './pages/SensitiveWordPage.jsx'
 import UserAdminPage from './pages/UserAdminPage.jsx'
+import KeyAdminPage from './pages/KeyAdminPage.jsx'
 import HelpPage from './pages/HelpPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import { api, auth } from './api.js'
@@ -85,7 +87,10 @@ export default function App() {
     { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
     { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
     ...(isAdmin
-      ? [{ key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> }]
+      ? [
+          { key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> },
+          { key: '/keys', icon: <KeyOutlined />, label: '密钥管理' },
+        ]
       : []),
   ]
   const menuItems = canManage
@@ -180,6 +185,7 @@ export default function App() {
             {canManage && <Route path="/sensitive" element={<SensitiveWordPage />} />}
             {canManage && <Route path="/metering" element={<MeteringPage />} />}
             {isAdmin && <Route path="/users" element={<UserAdminPage />} />}
+            {isAdmin && <Route path="/keys" element={<KeyAdminPage />} />}
             <Route path="*" element={<Navigate to="/practice" replace />} />
           </Routes>
         </Content>
