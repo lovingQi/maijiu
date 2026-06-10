@@ -352,11 +352,12 @@ export default function PracticePage() {
     }
   }
 
+  const [review, setReview] = useState(true)
   const evaluate = async () => {
     const id = activeId
     setLoading(true)
     try {
-      const rep = await api.evaluate(id)
+      const rep = await api.evaluate(id, review)
       patchConv(id, { report: rep })
       message.success('战报已生成')
     } catch (e) {
@@ -657,9 +658,15 @@ export default function PracticePage() {
             </Tooltip>
           )}
           {isEnded && (
-            <Button type="primary" ghost style={{ marginTop: 12 }} onClick={evaluate} loading={loading}>
-              生成战报
-            </Button>
+            <div style={{ marginTop: 12 }}>
+              <Space>
+                <span>AI 教练点评：</span>
+                <Switch checked={review} onChange={setReview} />
+              </Space>
+              <Button type="primary" ghost style={{ marginTop: 12 }} onClick={evaluate} loading={loading}>
+                生成战报
+              </Button>
+            </div>
           )}
         </div>
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.practice import analyzer
 from app.practice.models import PracticeSession, Turn
 from app.practice.state import SalesMoveAnalysis
+from app.scoring import coach
 from app.scoring import report as report_builder
 from app.scoring import scorer
 from app.scoring.deal import judge_deal
@@ -83,7 +84,7 @@ def _active_deal_config(db: Session) -> dict:
     }
 
 
-def evaluate_session(db: Session, session_id: int) -> dict:
+def evaluate_session(db: Session, session_id: int, review: bool = True) -> dict:
     session = db.get(PracticeSession, session_id)
     if session is None:
         raise ScoringError("会话不存在")
@@ -152,6 +153,9 @@ def evaluate_session(db: Session, session_id: int) -> dict:
     curve = report_builder.build_curve(ai_snapshots)
     attributions = report_builder.build_attributions(per_turn)
     summary = report_builder.build_summary(session.outcome, process, soft, deal_score, session.summary)
+    coach_review = (
+        coach.generate_coach_review(conversation_text, results, session.outcome) if review else None
+    )
 
     # 持久化：覆盖旧评分与战报
     db.execute(delete(ScoreResult).where(ScoreResult.session_id == session_id))
@@ -181,12 +185,17 @@ def evaluate_session(db: Session, session_id: int) -> dict:
     existing.outcome = session.outcome
     existing.attributions = attributions
     existing.curve = curve
+    existing.coach_review = coach_review
     db.commit()
 
-    return _report_payload(session, results, process, soft, deal_score, summary, attributions, curve)
+    return _report_payload(
+        session, results, process, soft, deal_score, summary, attributions, curve, coach_review
+    )
 
 
-def _report_payload(session, results, process, soft, deal_score, summary, attributions, curve) -> dict:
+def _report_payload(
+    session, results, process, soft, deal_score, summary, attributions, curve, coach_review=None
+) -> dict:
     return {
         "session_id": session.id,
         "outcome": session.outcome,
@@ -194,6 +203,7 @@ def _report_payload(session, results, process, soft, deal_score, summary, attrib
         "soft_score": soft,
         "deal_score": deal_score,
         "summary": summary,
+        "coach_review": coach_review,
         "dimensions": [
             {
                 "group": r["group"],
@@ -241,6 +251,7 @@ def get_report(db: Session, session_id: int) -> dict | None:
         ],
         "attributions": war.attributions,
         "curve": war.curve,
+        "coach_review": war.coach_review,
     }
 
 

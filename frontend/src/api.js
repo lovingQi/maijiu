@@ -71,7 +71,8 @@ export const api = {
       body: JSON.stringify({ content, model, thinking, heuristic }),
     }),
   // 评分战报
-  evaluate: (id) => request(`/scoring/sessions/${id}/evaluate`, { method: 'POST' }),
+  evaluate: (id, review = true) =>
+    request(`/scoring/sessions/${id}/evaluate?review=${review ? 'true' : 'false'}`, { method: 'POST' }),
   getReport: (id) => request(`/scoring/sessions/${id}/report`),
   // 评分配置（admin/trainer）
   listDimensions: () => request('/scoring/dimensions'),

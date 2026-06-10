@@ -24,6 +24,7 @@ class ReportResponse(BaseModel):
     soft_score: float
     deal_score: float
     summary: str
+    coach_review: dict | None = None
     dimensions: list[ScoreResultRead] = []
     attributions: list[dict] = []
     curve: dict = Field(default_factory=dict)

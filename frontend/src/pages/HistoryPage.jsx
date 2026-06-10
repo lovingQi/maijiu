@@ -82,11 +82,12 @@ export default function HistoryPage() {
       .finally(() => setTurnsLoading(false))
   }
 
+  const [review, setReview] = useState(true)
   const evaluate = async () => {
     if (!current) return
     setRepLoading(true)
     try {
-      const rep = await api.evaluate(current.id)
+      const rep = await api.evaluate(current.id, review)
       setReport(rep)
       message.success('战报已生成')
     } catch (e) {
@@ -221,6 +222,10 @@ export default function HistoryPage() {
               ) : (
                 <Space direction="vertical">
                   <span>该会话尚无战报。</span>
+                  <Space>
+                    <span>AI 教练点评：</span>
+                    <Switch checked={review} onChange={setReview} />
+                  </Space>
                   <Button type="primary" loading={repLoading} onClick={evaluate}>
                     生成战报
                   </Button>

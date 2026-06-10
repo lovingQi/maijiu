@@ -72,6 +72,27 @@ export default function ReportView({ report }) {
         <Paragraph>{report.summary}</Paragraph>
       </Card>
 
+      {report.coach_review &&
+        (report.coach_review.review || (report.coach_review.suggestions || []).length > 0) && (
+          <Card title="AI 教练点评" style={{ marginTop: 16 }}>
+            {report.coach_review.review && <Paragraph>{report.coach_review.review}</Paragraph>}
+            {(report.coach_review.suggestions || []).length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <Text strong>改进建议</Text>
+                <List
+                  size="small"
+                  dataSource={report.coach_review.suggestions}
+                  renderItem={(s, i) => (
+                    <List.Item>
+                      {i + 1}. {s}
+                    </List.Item>
+                  )}
+                />
+              </div>
+            )}
+          </Card>
+        )}
+
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col xs={24} md={12}>
           <Card title="过程力分项">{dimList(process)}</Card>

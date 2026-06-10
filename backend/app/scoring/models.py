@@ -72,6 +72,7 @@ class WarReport(Base):
     outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
     attributions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     curve: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    coach_review: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

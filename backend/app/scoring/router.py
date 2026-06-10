@@ -22,9 +22,9 @@ _admin = require_role("admin", "trainer")
 
 
 @router.post("/sessions/{session_id}/evaluate", response_model=ReportResponse)
-def evaluate(session_id: int, db: Session = Depends(get_db)):
+def evaluate(session_id: int, review: bool = True, db: Session = Depends(get_db)):
     try:
-        return service.evaluate_session(db, session_id)
+        return service.evaluate_session(db, session_id, review=review)
     except service.ScoringError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
