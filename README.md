@@ -79,7 +79,7 @@ cp .env.example .env
 # 按所选大模型 / 语音厂商填写 .env 中的 API Key
 ```
 
-> **大模型默认主力为 SiliconFlow `deepseek-ai/DeepSeek-V3.2`，备用 `Qwen/Qwen3.5-9B`**（见 `.env` 的 `LLM_PRIMARY_*` / `LLM_FALLBACK_*`）。销售陪练与物料问答页支持**主动选择本次模型**：菜单由 `.env` 的 `LLM_CATALOG` 配置（条目 `id|显示名|think`，默认含 DeepSeek-V3.2 / DeepSeek-V3 / Qwen3.5-27B / GLM-5.1），未选用默认主力、所选失败自动降级到备用。两页还各有「**思考**」开关：开启后只显示支持思考的模型（条目标 `think`）、并把输出 token 上限放宽到 `LLM_THINK_MAX_TOKENS`（默认 2000），关闭则快速直答（陪练限 300）。
+> **大模型默认主力为 SiliconFlow `deepseek-ai/DeepSeek-V3.2`，备用 `Qwen/Qwen3.5-9B`**（见 `.env` 的 `LLM_PRIMARY_*` / `LLM_FALLBACK_*`）。销售陪练与物料问答页支持**主动选择本次模型**：菜单由 `.env` 的 `LLM_CATALOG` 配置（条目 `id|显示名|think`，默认含 DeepSeek-V3.2 / DeepSeek-V3 / Qwen3.5-27B / GLM-5.1），另含**官方 DeepSeek**（`deepseek-chat`，用独立官方 key `LLM_API_KEY/LLM_BASE_URL/LLM_CHAT_MODEL`，官方直连、低延迟可选）；未选用默认主力、所选失败自动降级到备用。两页还各有「**思考**」开关：开启后只显示支持思考的模型（条目标 `think`）、并把输出 token 上限放宽到 `LLM_THINK_MAX_TOKENS`（默认 2000），关闭则快速直答（陪练限 300）。
 
 2. 启动依赖（PostgreSQL+pgvector、Redis）：
 

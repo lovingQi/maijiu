@@ -135,31 +135,44 @@ def _build_providers() -> list[LLMProvider]:
 
 
 def _build_catalog() -> tuple[dict[str, LLMProvider], list[dict]]:
-    """解析 LLM_CATALOG（可选模型菜单），返回 (model_id->provider, [{id,name}])。
+    """解析可选模型菜单，返回 (model_id->provider, [{id,name,think}])。
 
-    条目格式：model_id|显示名，逗号分隔；菜单各模型共用 LLM_CATALOG_API_KEY/BASE_URL。
+    - LLM_CATALOG：共用 LLM_CATALOG_API_KEY/BASE_URL 的菜单；条目 model_id|显示名|think，逗号分隔。
+    - 官方 DeepSeek：独立 LLM_API_KEY/LLM_BASE_URL/LLM_CHAT_MODEL，作为额外菜单项追加（非思考模型）。
     """
     import os
 
     catalog: dict[str, LLMProvider] = {}
     items: list[dict] = []
+
+    # 1) 共享凭证菜单（SiliconFlow 等）
     key = os.getenv("LLM_CATALOG_API_KEY", "")
     url = os.getenv("LLM_CATALOG_BASE_URL", "")
     raw = os.getenv("LLM_CATALOG", "")
-    if not (key and url and raw):
-        return catalog, items
-    for entry in raw.split(","):
-        entry = entry.strip()
-        if not entry:
-            continue
-        parts = [p.strip() for p in entry.split("|")]
-        mid = parts[0] if parts else ""
-        name = (parts[1] if len(parts) > 1 and parts[1] else mid)
-        think = len(parts) > 2 and parts[2].lower() == "think"
-        if not mid or mid in catalog:
-            continue
-        catalog[mid] = HTTPLLMProvider(mid, key, url, mid)
-        items.append({"id": mid, "name": name, "think": think})
+    if key and url and raw:
+        for entry in raw.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            parts = [p.strip() for p in entry.split("|")]
+            mid = parts[0] if parts else ""
+            name = (parts[1] if len(parts) > 1 and parts[1] else mid)
+            think = len(parts) > 2 and parts[2].lower() == "think"
+            if not mid or mid in catalog:
+                continue
+            catalog[mid] = HTTPLLMProvider(mid, key, url, mid)
+            items.append({"id": mid, "name": name, "think": think})
+
+    # 2) 官方 DeepSeek（独立凭证，仅菜单可选；非思考模型，不发 enable_thinking）
+    o_key = os.getenv("LLM_API_KEY", "")
+    o_url = os.getenv("LLM_BASE_URL", "")
+    o_model = os.getenv("LLM_CHAT_MODEL", "")
+    if o_key and o_url and o_model and o_model not in catalog:
+        catalog[o_model] = HTTPLLMProvider(
+            "deepseek-official", o_key, o_url, o_model, send_thinking=False
+        )
+        items.append({"id": o_model, "name": "DeepSeek-chat（官方）", "think": False})
+
     return catalog, items
 
 

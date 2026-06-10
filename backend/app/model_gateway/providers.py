@@ -35,11 +35,15 @@ class LLMProvider(ABC):
 class HTTPLLMProvider(LLMProvider):
     """OpenAI 兼容的云端 Chat 服务。"""
 
-    def __init__(self, name: str, api_key: str, base_url: str, model: str):
+    def __init__(
+        self, name: str, api_key: str, base_url: str, model: str, send_thinking: bool = True
+    ):
         self.name = name
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._model = model
+        # 是否向该接口发送 enable_thinking（官方 DeepSeek 等非思考接口设 False，避免未知参数 400）
+        self._send_thinking = send_thinking
 
     @property
     def is_placeholder(self) -> bool:
@@ -60,7 +64,7 @@ class HTTPLLMProvider(LLMProvider):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
-        if enable_thinking is not None:
+        if self._send_thinking and enable_thinking is not None:
             payload["enable_thinking"] = enable_thinking
         if tools:
             payload["tools"] = tools
