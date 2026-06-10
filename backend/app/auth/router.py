@@ -38,13 +38,32 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="用户名或密码错误")
     role = user.role.value if hasattr(user.role, "value") else str(user.role)
     token = create_access_token(user.username, role)
-    return TokenResponse(access_token=token, role=role, username=user.username)
+    return TokenResponse(
+        access_token=token, role=role, username=user.username, onboarded=user.onboarded
+    )
 
 
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)):
     role = user.role.value if hasattr(user.role, "value") else str(user.role)
-    return UserRead(id=user.id, username=user.username, role=role, active=user.active)
+    return UserRead(
+        id=user.id,
+        username=user.username,
+        role=role,
+        active=user.active,
+        onboarded=user.onboarded,
+    )
+
+
+@router.post("/me/onboarded", response_model=UserRead)
+def mark_onboarded(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    u = service.set_onboarded(db, user, True)
+    role = u.role.value if hasattr(u.role, "value") else str(u.role)
+    return UserRead(
+        id=u.id, username=u.username, role=role, active=u.active, onboarded=u.onboarded
+    )
 
 
 # ===== 用户管理（仅 admin）=====

@@ -12,6 +12,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     role: str
     username: str
+    onboarded: bool = False
 
 
 class UserRead(BaseModel):
@@ -21,6 +22,7 @@ class UserRead(BaseModel):
     username: str
     role: str
     active: bool
+    onboarded: bool = False
 
 
 class UserCreate(BaseModel):

@@ -58,6 +58,13 @@ def set_role(db: Session, user: User, role: UserRole) -> User:
     return user
 
 
+def set_onboarded(db: Session, user: User, value: bool = True) -> User:
+    user.onboarded = value
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def authenticate(db: Session, username: str, password: str) -> User | None:
     user = get_by_username(db, username)
     if user is None or not user.active:

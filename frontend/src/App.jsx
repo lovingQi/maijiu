@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Button, Layout, Menu, Space, Tag, Typography } from 'antd'
+import { useEffect, useRef, useState } from 'react'
+import { Button, Layout, Menu, Space, Tag, Tour, Typography } from 'antd'
 import {
   CommentOutlined,
   QuestionCircleOutlined,
@@ -12,6 +12,7 @@ import {
   AuditOutlined,
   SafetyOutlined,
   TeamOutlined,
+  ReadOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -23,39 +24,44 @@ import ScoreConfigPage from './pages/ScoreConfigPage.jsx'
 import AuditLogPage from './pages/AuditLogPage.jsx'
 import SensitiveWordPage from './pages/SensitiveWordPage.jsx'
 import UserAdminPage from './pages/UserAdminPage.jsx'
+import HelpPage from './pages/HelpPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
-import { auth } from './api.js'
+import { api, auth } from './api.js'
 
 const { Header, Sider, Content } = Layout
 const { Title } = Typography
-
-// 用户端（全角色）
-const USER_ITEMS = [
-  { key: '/practice', icon: <CommentOutlined />, label: '销售陪练' },
-  { key: '/qa', icon: <QuestionCircleOutlined />, label: '物料问答' },
-  { key: '/history', icon: <HistoryOutlined />, label: '我的对练记录' },
-]
-// 管理后台（仅 admin/trainer）
-const MANAGE_CHILDREN = [
-  { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
-  { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
-  { key: '/audit', icon: <AuditOutlined />, label: '操作日志' },
-  { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
-  { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
-]
-// 仅 admin 的用户管理
-const ADMIN_USER_CHILD = { key: '/users', icon: <TeamOutlined />, label: '用户管理' }
 
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
   const [loggedIn, setLoggedIn] = useState(auth.isLoggedIn())
+  const [tourOpen, setTourOpen] = useState(false)
   const selected = '/' + (location.pathname.split('/')[1] || 'practice')
+
+  // 新手引导高亮目标
+  const practiceRef = useRef(null)
+  const qaRef = useRef(null)
+  const historyRef = useRef(null)
+  const helpRef = useRef(null)
+  const manageRef = useRef(null)
+  const usersRef = useRef(null)
 
   useEffect(() => {
     const onUnauth = () => setLoggedIn(false)
     window.addEventListener('coach-unauthorized', onUnauth)
     return () => window.removeEventListener('coach-unauthorized', onUnauth)
+  }, [])
+
+  // 首次登录自动引导（按账号，跨设备只一次）
+  useEffect(() => {
+    if (loggedIn && !auth.onboarded()) setTourOpen(true)
+  }, [loggedIn])
+
+  // 帮助中心「重新观看」入口
+  useEffect(() => {
+    const replay = () => setTourOpen(true)
+    window.addEventListener('coach-replay-tour', replay)
+    return () => window.removeEventListener('coach-replay-tour', replay)
   }, [])
 
   if (!loggedIn) {
@@ -65,10 +71,57 @@ export default function App() {
   const role = auth.role()
   const canManage = role === 'admin' || role === 'trainer'
   const isAdmin = role === 'admin'
-  const manageChildren = isAdmin ? [...MANAGE_CHILDREN, ADMIN_USER_CHILD] : MANAGE_CHILDREN
+
+  const userItems = [
+    { key: '/practice', icon: <CommentOutlined />, label: <span ref={practiceRef}>销售陪练</span> },
+    { key: '/qa', icon: <QuestionCircleOutlined />, label: <span ref={qaRef}>物料问答</span> },
+    { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>我的对练记录</span> },
+    { key: '/help', icon: <ReadOutlined />, label: <span ref={helpRef}>帮助中心</span> },
+  ]
+  const manageChildren = [
+    { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
+    { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
+    { key: '/audit', icon: <AuditOutlined />, label: '操作日志' },
+    { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
+    { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
+    ...(isAdmin
+      ? [{ key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> }]
+      : []),
+  ]
   const menuItems = canManage
-    ? [...USER_ITEMS, { key: 'manage', icon: <SettingOutlined />, label: '管理后台', children: manageChildren }]
-    : USER_ITEMS
+    ? [
+        ...userItems,
+        {
+          key: 'manage',
+          icon: <SettingOutlined />,
+          label: <span ref={manageRef}>管理后台</span>,
+          children: manageChildren,
+        },
+      ]
+    : userItems
+
+  const tourSteps = [
+    { title: '销售陪练', description: '点此开始与 AI 客户进行销售对练，可选场景、模型与语音。', target: () => practiceRef.current },
+    { title: '物料问答', description: '就产品/物料知识向 AI 提问，答案会标注来源。', target: () => qaRef.current },
+    { title: '我的对练记录', description: '查看历史对练、生成战报、回放对话过程，并可按状态/结果筛选。', target: () => historyRef.current },
+    { title: '帮助中心', description: '随时回到这里查看分步使用说明，或重看本引导。', target: () => helpRef.current },
+    ...(canManage
+      ? [{ title: '管理后台', description: '维护知识库、评分配置，查看操作日志/敏感词/计量看板。', target: () => manageRef.current }]
+      : []),
+    ...(isAdmin
+      ? [{ title: '用户管理', description: '新增/停用用户、重置密码、调整角色。', target: () => usersRef.current }]
+      : []),
+  ]
+
+  const closeTour = () => {
+    setTourOpen(false)
+    if (!auth.onboarded()) {
+      api
+        .markOnboarded()
+        .then(() => auth.setOnboarded(true))
+        .catch(() => {})
+    }
+  }
 
   const logout = () => {
     auth.clear()
@@ -120,6 +173,7 @@ export default function App() {
             <Route path="/practice" element={<PracticePage />} />
             <Route path="/qa" element={<QAPage />} />
             <Route path="/history" element={<HistoryPage />} />
+            <Route path="/help" element={<HelpPage />} />
             {canManage && <Route path="/knowledge" element={<KnowledgePage />} />}
             {canManage && <Route path="/score-config" element={<ScoreConfigPage />} />}
             {canManage && <Route path="/audit" element={<AuditLogPage />} />}
@@ -130,6 +184,7 @@ export default function App() {
           </Routes>
         </Content>
       </Layout>
+      <Tour open={tourOpen} onClose={closeTour} onFinish={closeTour} steps={tourSteps} />
     </Layout>
   )
 }

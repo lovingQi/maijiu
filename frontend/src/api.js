@@ -2,21 +2,26 @@ const BASE = '/api'
 const TOKEN_KEY = 'coach_token'
 const ROLE_KEY = 'coach_role'
 const USER_KEY = 'coach_user'
+const ONBOARDED_KEY = 'coach_onboarded'
 
 export const auth = {
   token: () => localStorage.getItem(TOKEN_KEY) || '',
   role: () => localStorage.getItem(ROLE_KEY) || '',
   username: () => localStorage.getItem(USER_KEY) || '',
+  onboarded: () => localStorage.getItem(ONBOARDED_KEY) === '1',
+  setOnboarded: (v) => localStorage.setItem(ONBOARDED_KEY, v ? '1' : '0'),
   isLoggedIn: () => !!localStorage.getItem(TOKEN_KEY),
-  save: ({ access_token, role, username }) => {
+  save: ({ access_token, role, username, onboarded }) => {
     localStorage.setItem(TOKEN_KEY, access_token)
     localStorage.setItem(ROLE_KEY, role || '')
     localStorage.setItem(USER_KEY, username || '')
+    localStorage.setItem(ONBOARDED_KEY, onboarded ? '1' : '0')
   },
   clear: () => {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(ROLE_KEY)
     localStorage.removeItem(USER_KEY)
+    localStorage.removeItem(ONBOARDED_KEY)
   },
 }
 
@@ -117,6 +122,7 @@ export const api = {
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   me: () => request('/auth/me'),
+  markOnboarded: () => request('/auth/me/onboarded', { method: 'POST' }),
   // 用户管理（仅 admin）
   listUsers: () => request('/auth/users'),
   createUser: (body) => request('/auth/users', { method: 'POST', body: JSON.stringify(body) }),
