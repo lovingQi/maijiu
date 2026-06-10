@@ -21,6 +21,7 @@ from app.practice.state import (
     Outcome,
     Strategy,
     apply_move,
+    judge_manual_end,
     maybe_new_objection,
     select_strategy,
     should_end,
@@ -65,17 +66,33 @@ def get_session(db: Session, session_id: int) -> PracticeSession | None:
     return db.get(PracticeSession, session_id)
 
 
+def _deal_thresholds(db: Session) -> tuple[int, int]:
+    """读取 active 成交配置阈值（deal_intent, deal_trust）；缺失回退默认。"""
+    from app.practice.state import DEFAULT_DEAL_INTENT, DEFAULT_DEAL_TRUST
+    from app.scoring.models import DealConfig
+
+    row = db.execute(
+        select(DealConfig).where(DealConfig.active.is_(True)).limit(1)
+    ).scalars().first()
+    th = (row.thresholds if row else None) or {}
+    return (
+        int(th.get("deal_intent", DEFAULT_DEAL_INTENT)),
+        int(th.get("deal_trust", DEFAULT_DEAL_TRUST)),
+    )
+
+
 def end_session(db: Session, session_id: int) -> PracticeSession:
-    """手动结束本局：按当前隐藏状态判定成交结果并收尾。"""
+    """手动结束本局：按当前隐藏状态三态判定（成交/未成交/未决）并收尾。"""
     session = db.get(PracticeSession, session_id)
     if session is None:
         raise PracticeError("会话不存在")
     if session.status == SessionStatus.ended:
         raise PracticeError("会话已结束")
     state = HiddenState.from_dict(session.hidden_state or {})
-    outcome = Outcome.deal if state.purchase_intent >= 70 else Outcome.no_deal
+    deal_intent, _deal_trust = _deal_thresholds(db)
+    outcome = judge_manual_end(state, deal_intent)
     session.status = SessionStatus.ended
-    session.outcome = outcome.value
+    session.outcome = outcome.value if outcome != Outcome.undecided else None
     session.ended_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(session)
@@ -272,7 +289,8 @@ def handle_turn(
             model=model, heuristic=heuristic,
         )
 
-    ended, outcome = should_end(state, session.turn_count, MAX_TURNS)
+    deal_intent, deal_trust = _deal_thresholds(db)
+    ended, outcome = should_end(state, session.turn_count, MAX_TURNS, deal_intent, deal_trust)
     if ended:
         session.status = SessionStatus.ended
         session.outcome = outcome.value

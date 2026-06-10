@@ -9,6 +9,12 @@ from __future__ import annotations
 import enum
 from dataclasses import dataclass, field
 
+# 成交判定阈值默认值（deal_intent/deal_trust 可由 DealConfig.thresholds 覆盖）
+DEFAULT_DEAL_INTENT = 80
+DEFAULT_DEAL_TRUST = 60
+MANUAL_INTENT_RELAX = 10  # 手动结束放宽量：手动成交意愿线 = deal_intent - 该值
+MANUAL_TRUST_FLOOR = 40  # 手动结束的信任护栏
+
 
 class Strategy(str, enum.Enum):
     cooperate = "cooperate"  # 配合
@@ -135,12 +141,34 @@ def maybe_new_objection(state: HiddenState, scene_key: str) -> str | None:
     return None
 
 
-def should_end(state: HiddenState, turn_no: int, max_turns: int = 30) -> tuple[bool, Outcome]:
+def should_end(
+    state: HiddenState,
+    turn_no: int,
+    max_turns: int = 30,
+    deal_intent: int = DEFAULT_DEAL_INTENT,
+    deal_trust: int = DEFAULT_DEAL_TRUST,
+) -> tuple[bool, Outcome]:
     """判断是否收尾及结果。"""
-    if state.purchase_intent >= 80 and state.trust >= 60:
+    if state.purchase_intent >= deal_intent and state.trust >= deal_trust:
         return True, Outcome.deal
     if state.trust <= 10 and state.emotion <= 15:
         return True, Outcome.no_deal
     if turn_no >= max_turns:
-        return True, (Outcome.deal if state.purchase_intent >= 70 else Outcome.no_deal)
+        return True, (
+            Outcome.deal
+            if state.purchase_intent >= deal_intent - MANUAL_INTENT_RELAX
+            else Outcome.no_deal
+        )
     return False, Outcome.undecided
+
+
+def judge_manual_end(state: HiddenState, deal_intent: int = DEFAULT_DEAL_INTENT) -> Outcome:
+    """手动结束三态：略宽成交档(+信任护栏) / 谈崩 / 未决。"""
+    if (
+        state.purchase_intent >= deal_intent - MANUAL_INTENT_RELAX
+        and state.trust >= MANUAL_TRUST_FLOOR
+    ):
+        return Outcome.deal
+    if state.trust <= 10 and state.emotion <= 15:
+        return Outcome.no_deal
+    return Outcome.undecided

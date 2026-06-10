@@ -59,6 +59,7 @@ class DealConfigRead(BaseModel):
     id: int
     name: str
     weights: dict
+    thresholds: dict = Field(default_factory=dict)
     scene_weight: dict
     personality_weight: dict
     active: bool
@@ -66,5 +67,6 @@ class DealConfigRead(BaseModel):
 
 class DealConfigUpdate(BaseModel):
     weights: dict | None = None
+    thresholds: dict | None = None
     scene_weight: dict | None = None
     personality_weight: dict | None = None

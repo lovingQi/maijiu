@@ -86,6 +86,7 @@ class DealConfig(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(64), default="default", nullable=False)
     weights: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # {trust,emotion,purchase_intent}
+    thresholds: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # {deal_intent,deal_trust}
     scene_weight: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # {scene_key: mult}
     personality_weight: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

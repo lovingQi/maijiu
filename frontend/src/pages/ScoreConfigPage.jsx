@@ -20,6 +20,7 @@ export default function ScoreConfigPage() {
   const [loading, setLoading] = useState(false)
   const [deal, setDeal] = useState(null)
   const [dealText, setDealText] = useState({ weights: '', scene_weight: '', personality_weight: '' })
+  const [thresholds, setThresholds] = useState({ deal_intent: 80, deal_trust: 60 })
 
   const load = async () => {
     setLoading(true)
@@ -31,6 +32,10 @@ export default function ScoreConfigPage() {
         weights: JSON.stringify(dc.weights || {}, null, 2),
         scene_weight: JSON.stringify(dc.scene_weight || {}, null, 2),
         personality_weight: JSON.stringify(dc.personality_weight || {}, null, 2),
+      })
+      setThresholds({
+        deal_intent: dc.thresholds?.deal_intent ?? 80,
+        deal_trust: dc.thresholds?.deal_trust ?? 60,
       })
     } catch (e) {
       message.error('加载失败：' + e.message)
@@ -82,6 +87,10 @@ export default function ScoreConfigPage() {
         weights: JSON.parse(dealText.weights || '{}'),
         scene_weight: JSON.parse(dealText.scene_weight || '{}'),
         personality_weight: JSON.parse(dealText.personality_weight || '{}'),
+        thresholds: {
+          deal_intent: Number(thresholds.deal_intent),
+          deal_trust: Number(thresholds.deal_trust),
+        },
       }
     } catch (e) {
       message.error('JSON 格式有误，请检查')
@@ -146,6 +155,28 @@ export default function ScoreConfigPage() {
       }
     >
       <Table rowKey="key" loading={loading} dataSource={dims} columns={columns} size="small" pagination={false} />
+
+      <Divider>成交判定阈值</Divider>
+      <Space size="large" wrap>
+        <div>
+          <div>成交意愿线 deal_intent</div>
+          <InputNumber
+            min={0}
+            max={100}
+            value={thresholds.deal_intent}
+            onChange={(v) => setThresholds((s) => ({ ...s, deal_intent: v }))}
+          />
+        </div>
+        <div>
+          <div>信任线 deal_trust</div>
+          <InputNumber
+            min={0}
+            max={100}
+            value={thresholds.deal_trust}
+            onChange={(v) => setThresholds((s) => ({ ...s, deal_trust: v }))}
+          />
+        </div>
+      </Space>
 
       <Divider>成交判定权重（高级，JSON）</Divider>
       <Space align="start" wrap size="large">

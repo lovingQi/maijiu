@@ -44,6 +44,7 @@ def ensure_seed(db: Session) -> None:
             DealConfig(
                 name=DEFAULT_DEAL_CONFIG["name"],
                 weights=DEFAULT_DEAL_CONFIG["weights"],
+                thresholds=DEFAULT_DEAL_CONFIG["thresholds"],
                 scene_weight=DEFAULT_DEAL_CONFIG["scene_weight"],
                 personality_weight=DEFAULT_DEAL_CONFIG["personality_weight"],
                 active=True,
@@ -79,6 +80,7 @@ def _active_deal_config(db: Session) -> dict:
     return {
         "name": row.name,
         "weights": row.weights,
+        "thresholds": row.thresholds,
         "scene_weight": row.scene_weight,
         "personality_weight": row.personality_weight,
     }
@@ -288,12 +290,13 @@ def update_deal_config(db: Session, data: dict) -> DealConfig:
         row = DealConfig(
             name="default",
             weights=DEFAULT_DEAL_CONFIG["weights"],
+            thresholds=DEFAULT_DEAL_CONFIG["thresholds"],
             scene_weight=DEFAULT_DEAL_CONFIG["scene_weight"],
             personality_weight=DEFAULT_DEAL_CONFIG["personality_weight"],
             active=True,
         )
         db.add(row)
-    for field in ("weights", "scene_weight", "personality_weight"):
+    for field in ("weights", "thresholds", "scene_weight", "personality_weight"):
         if field in data and data[field] is not None:
             setattr(row, field, data[field])
     db.commit()

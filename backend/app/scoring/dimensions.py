@@ -24,6 +24,7 @@ DEFAULT_DIMENSIONS = [
 DEFAULT_DEAL_CONFIG = {
     "name": "default",
     "weights": {"trust": 0.3, "emotion": 0.2, "purchase_intent": 0.5},
+    "thresholds": {"deal_intent": 80, "deal_trust": 60},
     "scene_weight": {"store_reception": 1.0, "dealer_negotiation": 1.0},
     "personality_weight": {
         "aggressive_bargainer": 0.95,
