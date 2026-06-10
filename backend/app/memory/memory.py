@@ -29,10 +29,12 @@ def _fallback_summary(history: list[dict], prev_summary: str) -> str:
     return merged[-600:]  # 控制长度
 
 
-def rolling_summary(history: list[dict], prev_summary: str = "") -> str:
-    """生成/更新对话摘要。占位模式用拼接截断；真实模型用 LLM 概括。"""
+def rolling_summary(
+    history: list[dict], prev_summary: str = "", model: str | None = None, heuristic: bool = False
+) -> str:
+    """生成/更新对话摘要。占位/启发式用拼接截断；真实模型用 LLM 概括。"""
     gw = get_model_gateway()
-    if gw.is_placeholder or not history:
+    if heuristic or gw.is_placeholder or not history:
         return _fallback_summary(history, prev_summary)
     try:
         convo = "\n".join(
@@ -49,6 +51,7 @@ def rolling_summary(history: list[dict], prev_summary: str = "") -> str:
             app="practice_summary",
             temperature=0.2,
             max_tokens=200,
+            model=model,
         )
         return result.content.strip()[:600]
     except Exception:  # noqa: BLE001

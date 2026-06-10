@@ -65,10 +65,10 @@ export const api = {
     return request(`/practice/sessions${q ? '?' + q : ''}`)
   },
   getSessionTurns: (id) => request(`/practice/sessions/${id}/turns`),
-  sendMessage: (id, content, reveal, model, thinking) =>
+  sendMessage: (id, content, reveal, model, thinking, heuristic) =>
     request(`/practice/sessions/${id}/messages?reveal=${reveal ? 'true' : 'false'}`, {
       method: 'POST',
-      body: JSON.stringify({ content, model, thinking }),
+      body: JSON.stringify({ content, model, thinking, heuristic }),
     }),
   // 评分战报
   evaluate: (id) => request(`/scoring/sessions/${id}/evaluate`, { method: 'POST' }),

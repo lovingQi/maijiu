@@ -25,6 +25,23 @@ const OUTCOME = {
 }
 
 const TABS_KEY = 'coach_practice_tabs'
+const PREFS_KEY = 'coach_practice_prefs'
+const SESS_PREFS_KEY = 'coach_practice_sess_prefs'
+
+function loadPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}
+  } catch (e) {
+    return {}
+  }
+}
+function loadSessPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(SESS_PREFS_KEY)) || {}
+  } catch (e) {
+    return {}
+  }
+}
 
 // 由后端轮次重建前端消息（ai_customer -> customer）
 function turnsToMessages(turns) {
@@ -42,15 +59,16 @@ function lastStateOf(turns) {
 }
 
 export default function PracticePage() {
-  const [scene, setScene] = useState('')
+  const [scene, setScene] = useState(() => loadPrefs().scene || '')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
-  const [language, setLanguage] = useState('zh')
+  const [language, setLanguage] = useState(() => loadPrefs().language || 'zh')
   const [modelItems, setModelItems] = useState([])
   const [model, setModel] = useState('')
   const [thinking, setThinking] = useState(false)
   const [voices, setVoices] = useState([{ value: '', label: '自动（随客户性别）' }])
   const [voice, setVoice] = useState('')
   const [reveal, setReveal] = useState(true)
+  const [heuristic, setHeuristic] = useState(false)
   const [voiceReady, setVoiceReady] = useState(false)
   const [recording, setRecording] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -70,9 +88,11 @@ export default function PracticePage() {
   const voiceRef = useRef(null)
   const modelRef = useRef(null)
   const thinkingRef = useRef(false)
+  const heuristicRef = useRef(false)
   const defaultModelRef = useRef('')
   const recordingSessionRef = useRef(null)
   const restoredRef = useRef(false)
+  const sessPrefsRef = useRef(loadSessPrefs())
 
   const active = activeId != null ? convs[activeId] : null
   const ended = active ? active.ended : false
@@ -81,13 +101,50 @@ export default function PracticePage() {
     .filter((m) => !thinking || m.think)
     .map((m) => ({ value: m.id, label: m.name }))
 
+  const persistPrefs = (next) => localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+
+  const writeSessPref = (id, patch) => {
+    if (id == null) return
+    const all = sessPrefsRef.current
+    all[id] = { ...(all[id] || {}), ...patch }
+    localStorage.setItem(SESS_PREFS_KEY, JSON.stringify(all))
+  }
+
+  const onSceneChange = (v) => {
+    setScene(v)
+    persistPrefs({ scene: v, language })
+  }
+  const onLanguageChange = (v) => {
+    setLanguage(v)
+    persistPrefs({ scene, language: v })
+  }
+  const onModelChange = (v) => {
+    setModel(v)
+    writeSessPref(activeId, { model: v })
+  }
+  const onVoiceChange = (v) => {
+    setVoice(v)
+    writeSessPref(activeId, { voice: v })
+  }
+  const onRevealChange = (v) => {
+    setReveal(v)
+    writeSessPref(activeId, { reveal: v })
+  }
+  const onHeuristicChange = (v) => {
+    setHeuristic(v)
+    writeSessPref(activeId, { heuristic: v })
+  }
+
   const onToggleThinking = (v) => {
     setThinking(v)
     const allowed = modelItems.filter((m) => !v || m.think)
+    let nextModel = model
     if (!allowed.some((m) => m.id === model)) {
       const fallback = allowed.find((m) => m.id === defaultModelRef.current) || allowed[0]
-      setModel(fallback ? fallback.id : '')
+      nextModel = fallback ? fallback.id : ''
+      setModel(nextModel)
     }
+    writeSessPref(activeId, { thinking: v, model: nextModel })
   }
 
   const patchConv = (id, patch) =>
@@ -112,7 +169,7 @@ export default function PracticePage() {
       .then((r) => {
         setModelItems(r.items || [])
         defaultModelRef.current = r.default || ''
-        if (r.default) setModel(r.default)
+        setModel((prev) => prev || r.default || '')
       })
       .catch(() => {})
     api
@@ -174,7 +231,8 @@ export default function PracticePage() {
     voiceRef.current = voice
     modelRef.current = model
     thinkingRef.current = thinking
-  }, [reveal, voice, model, thinking])
+    heuristicRef.current = heuristic
+  }, [reveal, voice, model, thinking, heuristic])
 
   // 持久化打开的标签
   useEffect(() => {
@@ -182,10 +240,34 @@ export default function PracticePage() {
     localStorage.setItem(TABS_KEY, JSON.stringify({ openIds, activeId }))
   }, [openIds, activeId])
 
+  // 切换/恢复激活会话时，载入该会话记忆的模型/思考/音色/教学模式
+  useEffect(() => {
+    if (activeId == null) return
+    if (!modelItems.length) return
+    const p = sessPrefsRef.current[activeId]
+    if (!p) {
+      setModel(defaultModelRef.current || '')
+      setThinking(false)
+      setVoice('')
+      setReveal(true)
+      setHeuristic(false)
+      return
+    }
+    const modelOk = modelItems.some((m) => m.id === p.model)
+    const nextModel = modelOk ? p.model : defaultModelRef.current || ''
+    const supportsThink = modelItems.some((m) => m.id === nextModel && m.think)
+    setModel(nextModel)
+    setThinking(!!p.thinking && supportsThink)
+    setVoice(p.voice || '')
+    setReveal(p.reveal ?? true)
+    setHeuristic(!!p.heuristic)
+  }, [activeId, modelItems])
+
   const start = async () => {
     setLoading(true)
     try {
       const s = await api.startSession({ scene_key: scene || null, language })
+      writeSessPref(s.id, { model, thinking, voice, reveal, heuristic })
       setConvs((prev) => ({
         ...prev,
         [s.id]: { session: s, messages: [], ended: false, outcome: null, lastState: null, report: null },
@@ -240,6 +322,11 @@ export default function PracticePage() {
       delete next[id]
       return next
     })
+    const all = sessPrefsRef.current
+    if (all[id]) {
+      delete all[id]
+      localStorage.setItem(SESS_PREFS_KEY, JSON.stringify(all))
+    }
   }
 
   const send = async () => {
@@ -250,7 +337,7 @@ export default function PracticePage() {
     patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content }] }))
     setLoading(true)
     try {
-      const r = await api.sendMessage(id, content, reveal, model, thinking)
+      const r = await api.sendMessage(id, content, reveal, model, thinking, heuristic)
       patchConv(id, (c) => ({
         messages: [...c.messages, { role: 'customer', content: r.reply, strategy: r.strategy, blocked: r.blocked }],
         lastState: r.hidden_state || c.lastState,
@@ -374,6 +461,7 @@ export default function PracticePage() {
           reveal: revealRef.current,
           model: modelRef.current,
           thinking: thinkingRef.current,
+          heuristic: heuristicRef.current,
         }),
       )
       recorder.ondataavailable = (e) => {
@@ -409,11 +497,11 @@ export default function PracticePage() {
       <Card>
         <Space wrap>
           <span>场景：</span>
-          <Select value={scene} onChange={setScene} options={scenes} style={{ width: 140 }} />
+          <Select value={scene} onChange={onSceneChange} options={scenes} style={{ width: 140 }} />
           <span>语言：</span>
           <Select
             value={language}
-            onChange={setLanguage}
+            onChange={onLanguageChange}
             options={[
               { value: 'zh', label: '中文' },
               { value: 'es', label: '西班牙语' },
@@ -421,13 +509,15 @@ export default function PracticePage() {
             style={{ width: 110 }}
           />
           <span>模型：</span>
-          <Select value={model} onChange={setModel} options={modelOptions} style={{ width: 180 }} placeholder="默认主力" />
+          <Select value={model} onChange={onModelChange} options={modelOptions} style={{ width: 180 }} placeholder="默认主力" />
           <span>思考：</span>
           <Switch checked={thinking} onChange={onToggleThinking} />
+          <span>启发式分析：</span>
+          <Switch checked={heuristic} onChange={onHeuristicChange} />
           <span>音色：</span>
-          <Select value={voice} onChange={setVoice} options={voices} style={{ width: 160 }} placeholder="默认音色" />
+          <Select value={voice} onChange={onVoiceChange} options={voices} style={{ width: 160 }} placeholder="默认音色" />
           <span>教学模式（看隐藏状态）：</span>
-          <Switch checked={reveal} onChange={setReveal} />
+          <Switch checked={reveal} onChange={onRevealChange} />
           <Button type="primary" loading={loading} onClick={start}>
             开始陪练
           </Button>

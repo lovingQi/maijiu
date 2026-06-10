@@ -55,6 +55,7 @@ class MessageRequest(BaseModel):
     content: str = Field(..., min_length=1, description="销售本轮发言")
     model: str | None = Field(default=None, description="本轮使用的模型 id；留空用默认主力")
     thinking: bool = Field(default=False, description="是否开启思考模式（仅支持思考的模型有效）")
+    heuristic: bool = Field(default=False, description="启发式分析：开启则销售动作分析/摘要走本地、不调 LLM")
 
 
 class MessageResponse(BaseModel):

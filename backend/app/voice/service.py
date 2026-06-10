@@ -93,8 +93,9 @@ def practice_turn(
     reveal: bool = False,
     model: str | None = None,
     thinking: bool = False,
+    heuristic: bool = False,
 ) -> dict:
     with SessionLocal() as db:
         return practice_service.handle_turn(
-            db, session_id, text, reveal=reveal, model=model, thinking=thinking
+            db, session_id, text, reveal=reveal, model=model, thinking=thinking, heuristic=heuristic
         )

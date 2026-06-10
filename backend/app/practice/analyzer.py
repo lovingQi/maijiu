@@ -41,9 +41,11 @@ _EXTRACT_PROMPT = (
 )
 
 
-def analyze_sales_move(utterance: str, has_objection: bool) -> SalesMoveAnalysis:
+def analyze_sales_move(
+    utterance: str, has_objection: bool, model: str | None = None, heuristic: bool = False
+) -> SalesMoveAnalysis:
     gw = get_model_gateway()
-    if gw.is_placeholder:
+    if heuristic or gw.is_placeholder:
         return _heuristic(utterance, has_objection)
     try:
         result = gw.chat(
@@ -54,6 +56,7 @@ def analyze_sales_move(utterance: str, has_objection: bool) -> SalesMoveAnalysis
             app="practice",
             temperature=0.0,
             max_tokens=200,
+            model=model,
         )
         data = json.loads(result.content)
         analysis = SalesMoveAnalysis(

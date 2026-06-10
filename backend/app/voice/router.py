@@ -42,14 +42,14 @@ def voices():
 
 async def _stream_turn(
     ws: WebSocket, session_id, text: str, voice, reveal: bool, t_release: float,
-    model=None, thinking: bool = False,
+    model=None, thinking: bool = False, heuristic: bool = False,
 ) -> None:
     """跑一轮对练并以句级流式 TTS 返回，记录端到端首音延迟。"""
     import asyncio
 
     try:
         result = await asyncio.to_thread(
-            service.practice_turn, session_id, text, reveal, model, thinking
+            service.practice_turn, session_id, text, reveal, model, thinking, heuristic
         )
     except PracticeError as e:
         await ws.send_json({"type": "error", "message": str(e)})
@@ -159,6 +159,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                     "format": data.get("format", "webm"),
                     "model": data.get("model"),
                     "thinking": bool(data.get("thinking", False)),
+                    "heuristic": bool(data.get("heuristic", False)),
                 }
                 audio_buf = bytearray()
                 continue
@@ -191,6 +192,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                 await _stream_turn(
                     ws, ctx["session_id"], text, ctx["voice"], ctx["reveal"], t_release,
                     ctx.get("model"), bool(ctx.get("thinking", False)),
+                    bool(ctx.get("heuristic", False)),
                 )
                 continue
 
@@ -216,6 +218,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                     ws, data.get("session_id"), text, data.get("voice"),
                     bool(data.get("reveal", False)), t_release, data.get("model"),
                     bool(data.get("thinking", False)),
+                    bool(data.get("heuristic", False)),
                 )
                 continue
 
@@ -229,6 +232,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                     ws, data.get("session_id"), text, data.get("voice"),
                     bool(data.get("reveal", False)), t_release, data.get("model"),
                     bool(data.get("thinking", False)),
+                    bool(data.get("heuristic", False)),
                 )
                 continue
 

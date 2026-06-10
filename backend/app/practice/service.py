@@ -173,6 +173,7 @@ def handle_turn(
     reveal: bool = False,
     model: str | None = None,
     thinking: bool = False,
+    heuristic: bool = False,
 ) -> dict:
     session = db.get(PracticeSession, session_id)
     if session is None:
@@ -224,7 +225,9 @@ def handle_turn(
     )
 
     # 分析 -> 状态推演
-    analysis = analyzer.analyze_sales_move(utterance, has_objection=bool(state.objection_stack))
+    analysis = analyzer.analyze_sales_move(
+        utterance, has_objection=bool(state.objection_stack), model=model, heuristic=heuristic
+    )
     state = apply_move(state, analysis, _personality_dynamics(session.personality))
 
     # 选策略；必要时提出新异议
@@ -261,7 +264,8 @@ def handle_turn(
     session.hidden_state = state.to_dict()
     if should_refresh_summary(session.turn_count):
         session.summary = rolling_summary(
-            history_with_sales + [{"role": "ai_customer", "content": reply}], session.summary
+            history_with_sales + [{"role": "ai_customer", "content": reply}], session.summary,
+            model=model, heuristic=heuristic,
         )
 
     ended, outcome = should_end(state, session.turn_count, MAX_TURNS)

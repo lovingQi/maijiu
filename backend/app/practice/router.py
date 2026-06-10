@@ -156,7 +156,7 @@ def send_message(
     try:
         result = service.handle_turn(
             db, session_id, payload.content, reveal=reveal,
-            model=payload.model, thinking=payload.thinking,
+            model=payload.model, thinking=payload.thinking, heuristic=payload.heuristic,
         )
     except service.PracticeError as e:
         raise HTTPException(status_code=409, detail=str(e))
