@@ -1,7 +1,16 @@
 """应用配置：从环境变量 / .env 读取（pydantic-settings）。"""
+import os
 from functools import lru_cache
+from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 将项目根目录的 .env 注入 os.environ：使 os.getenv 读取的配置（LLM/ASR/TTS）
+# 与 pydantic-settings 字段同时生效，且与启动 cwd 无关。
+# 测试环境通过 COACH_DISABLE_DOTENV 跳过，以保持占位/默认行为。
+if not os.getenv("COACH_DISABLE_DOTENV"):
+    load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 
 class Settings(BaseSettings):

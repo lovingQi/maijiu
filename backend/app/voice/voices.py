@@ -14,6 +14,24 @@ VOICES = [
 
 DEFAULT_VOICE = "zh-female-warm"
 
+# 对外抽象音色 id -> 厂商真实 voice 串映射 [上线对接 SiliconFlow]
+# 中文与西语均走 CosyVoice2 预置音色（fish-speech-1.5 仅余额计费且当前账户禁用，
+# 经试听 CosyVoice2 西语可接受，故 es-* 统一映射到 CosyVoice2；如后续充值开通
+# fish-speech-1.5，仅需把 es-* 改指 fishaudio/fish-speech-1.5:<voice> 即可）。
+VENDOR_VOICE = {
+    "zh-female-warm": "FunAudioLLM/CosyVoice2-0.5B:anna",
+    "zh-male-steady": "FunAudioLLM/CosyVoice2-0.5B:alex",
+    "zh-female-pro": "FunAudioLLM/CosyVoice2-0.5B:diana",
+    "es-female-1": "FunAudioLLM/CosyVoice2-0.5B:bella",
+    "es-male-1": "FunAudioLLM/CosyVoice2-0.5B:benjamin",
+}
+
+
+def resolve_voice(voice_id: str | None) -> str:
+    """把对外抽象音色 id 解析为厂商真实 voice 串；未命中则原样返回。"""
+    vid = voice_id or DEFAULT_VOICE
+    return VENDOR_VOICE.get(vid, vid)
+
 
 def is_valid_voice(voice_id: str) -> bool:
     return any(v["id"] == voice_id for v in VOICES)

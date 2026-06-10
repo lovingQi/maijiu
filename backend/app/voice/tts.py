@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from app.voice.voices import DEFAULT_VOICE
+from app.voice.voices import resolve_voice
 
 
 class TTSProvider(ABC):
@@ -50,7 +50,8 @@ class CloudTTS(TTSProvider):
                 json={
                     "model": os.getenv("TTS_MODEL", ""),
                     "input": text,
-                    "voice": voice or DEFAULT_VOICE,
+                    "voice": resolve_voice(voice),
+                    "response_format": "wav",
                 },
                 timeout=30.0,
             )
@@ -71,7 +72,8 @@ class CloudTTS(TTSProvider):
                     json={
                         "model": os.getenv("TTS_MODEL", ""),
                         "input": text,
-                        "voice": voice or DEFAULT_VOICE,
+                        "voice": resolve_voice(voice),
+                        "response_format": "wav",
                     },
                 ) as resp:
                     resp.raise_for_status()
