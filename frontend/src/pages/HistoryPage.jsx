@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Drawer, Space, Switch, Tabs, Spin, Tooltip, message } from 'antd'
+import { Card, Table, Tag, Button, Drawer, Space, Switch, Select, Tabs, Spin, Tooltip, message } from 'antd'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
 import ConversationView from '../components/ConversationView.jsx'
@@ -16,9 +16,14 @@ const STATUS = {
 
 export default function HistoryPage() {
   const canManage = ['admin', 'trainer'].includes(auth.role())
+  const isAdmin = auth.role() === 'admin'
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [viewAll, setViewAll] = useState(false)
+  const [statusFilter, setStatusFilter] = useState(undefined)
+  const [outcomeFilter, setOutcomeFilter] = useState(undefined)
+  const [studentFilter, setStudentFilter] = useState(undefined)
+  const [users, setUsers] = useState([])
   const [drawer, setDrawer] = useState(false)
   const [report, setReport] = useState(null)
   const [current, setCurrent] = useState(null)
@@ -31,6 +36,9 @@ export default function HistoryPage() {
     try {
       const params = { limit: 100 }
       if (canManage && viewAll) params.all = true
+      if (statusFilter) params.status = statusFilter
+      if (outcomeFilter) params.outcome = outcomeFilter
+      if (isAdmin && viewAll && studentFilter) params.student = studentFilter
       const r = await api.listSessions(params)
       setData(r.items)
     } catch (e) {
@@ -42,6 +50,16 @@ export default function HistoryPage() {
 
   useEffect(() => {
     load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewAll, statusFilter, outcomeFilter, studentFilter])
+
+  useEffect(() => {
+    if (isAdmin && viewAll) {
+      api
+        .listUsers()
+        .then((r) => setUsers(r.items || []))
+        .catch(() => setUsers([]))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewAll])
 
@@ -131,13 +149,57 @@ export default function HistoryPage() {
         <Space>
           {canManage && (
             <span>
-              查看全部用户：<Switch checked={viewAll} onChange={setViewAll} />
+              查看全部用户：
+              <Switch
+                checked={viewAll}
+                onChange={(v) => {
+                  setViewAll(v)
+                  if (!v) setStudentFilter(undefined)
+                }}
+              />
             </span>
           )}
           <Button onClick={load}>刷新</Button>
         </Space>
       }
     >
+      <Space style={{ marginBottom: 12 }} wrap>
+        <Select
+          placeholder="状态"
+          allowClear
+          style={{ width: 120 }}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'active', label: '进行中' },
+            { value: 'ended', label: '已结束' },
+          ]}
+        />
+        <Select
+          placeholder="结果"
+          allowClear
+          style={{ width: 140 }}
+          value={outcomeFilter}
+          onChange={setOutcomeFilter}
+          options={[
+            { value: 'deal', label: '成交' },
+            { value: 'no_deal', label: '未成交' },
+            { value: 'undecided', label: '未决/进行中' },
+          ]}
+        />
+        {isAdmin && viewAll && (
+          <Select
+            placeholder="学员"
+            allowClear
+            showSearch
+            style={{ width: 160 }}
+            value={studentFilter}
+            onChange={setStudentFilter}
+            options={users.map((u) => ({ value: u.username, label: u.username }))}
+          />
+        )}
+      </Space>
+
       <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
       <Drawer

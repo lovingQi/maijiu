@@ -126,7 +126,9 @@ def list_sessions(
         filters.append(PracticeSession.scene == scene)
     if personality:
         filters.append(PracticeSession.personality == personality)
-    if outcome:
+    if outcome == "undecided":
+        filters.append(PracticeSession.outcome.is_(None))
+    elif outcome:
         filters.append(PracticeSession.outcome == outcome)
     if status:
         filters.append(PracticeSession.status == status)

@@ -63,15 +63,19 @@ def list_sessions(
     outcome: str | None = None,
     status: str | None = None,
     all: bool = Query(default=False, description="管理/培训可查全部用户"),
+    student: str | None = Query(default=None, description="管理员查看全部时按学员用户名收窄"),
     limit: int = Query(default=20, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     view_all = all and user.role in _MANAGER_ROLES
+    effective_user = None if view_all else user.username
+    if view_all and student and user.role == "admin":
+        effective_user = student
     total, items, seq_map = service.list_sessions(
         db,
-        user_id=None if view_all else user.username,
+        user_id=effective_user,
         scene=scene,
         personality=personality,
         outcome=outcome,
