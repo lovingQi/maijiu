@@ -12,6 +12,8 @@ class StartSessionRequest(BaseModel):
 
 class SessionRead(BaseModel):
     id: int
+    user_id: str | None = None
+    seq: int = 0
     scene: str
     scene_name: str
     personality_name: str

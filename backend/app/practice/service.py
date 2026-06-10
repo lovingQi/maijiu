@@ -78,6 +78,33 @@ def end_session(db: Session, session_id: int) -> PracticeSession:
     return session
 
 
+def seq_of(db: Session, s: PracticeSession) -> int:
+    """该会话在同一用户下、按 id 升序的名次（最早=1）。id 随创建单调递增，故与筛选无关。"""
+    return db.execute(
+        select(func.count(PracticeSession.id)).where(
+            PracticeSession.user_id == s.user_id, PracticeSession.id <= s.id
+        )
+    ).scalar_one()
+
+
+def _seq_map(db: Session, items: list[PracticeSession]) -> dict[int, int]:
+    """为本页会话计算"每用户从 1 的顺序号"。"""
+    user_ids = {s.user_id for s in items}
+    if not user_ids:
+        return {}
+    rows = db.execute(
+        select(PracticeSession.id, PracticeSession.user_id)
+        .where(PracticeSession.user_id.in_(user_ids))
+        .order_by(PracticeSession.user_id, PracticeSession.id)
+    ).all()
+    counter: dict = {}
+    seq_map: dict[int, int] = {}
+    for sid, uid in rows:
+        counter[uid] = counter.get(uid, 0) + 1
+        seq_map[sid] = counter[uid]
+    return seq_map
+
+
 def list_sessions(
     db: Session,
     *,
@@ -88,8 +115,8 @@ def list_sessions(
     status: str | None = None,
     limit: int = 20,
     offset: int = 0,
-) -> tuple[int, list[PracticeSession]]:
-    """列出对练会话；user_id 为 None 时不限用户（管理/培训查全部）。"""
+) -> tuple[int, list[PracticeSession], dict[int, int]]:
+    """列出对练会话；user_id 为 None 时不限用户（管理/培训查全部）。返回 (总数, 本页, 顺序号映射)。"""
     stmt = select(PracticeSession)
     count_stmt = select(func.count(PracticeSession.id))
     filters = []
@@ -109,7 +136,7 @@ def list_sessions(
     total = db.execute(count_stmt).scalar_one()
     stmt = stmt.order_by(PracticeSession.created_at.desc()).limit(limit).offset(offset)
     items = list(db.execute(stmt).scalars().all())
-    return total, items
+    return total, items, _seq_map(db, items)
 
 
 def get_turns(db: Session, session_id: int) -> list[Turn]:

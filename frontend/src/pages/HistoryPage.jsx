@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Drawer, Space, Switch, Tabs, Spin, message } from 'antd'
+import { Card, Table, Tag, Button, Drawer, Space, Switch, Tabs, Spin, Tooltip, message } from 'antd'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
 import ConversationView from '../components/ConversationView.jsx'
@@ -79,7 +79,19 @@ export default function HistoryPage() {
   }
 
   const columns = [
-    { title: 'ID', dataIndex: 'id', width: 64 },
+    {
+      title: '序号',
+      dataIndex: 'seq',
+      width: 72,
+      render: (seq, row) => (
+        <Tooltip title={`真实编号 #${row.id}`}>
+          <span>{seq || '-'}</span>
+        </Tooltip>
+      ),
+    },
+    ...(canManage && viewAll
+      ? [{ title: '学员', dataIndex: 'user_id', width: 120, render: (u) => u || '-' }]
+      : []),
     { title: '场景', dataIndex: 'scene_name', width: 120 },
     { title: '性格', dataIndex: 'personality_name', width: 120 },
     { title: '客户', dataIndex: 'display_name', width: 100 },

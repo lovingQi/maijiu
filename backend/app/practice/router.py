@@ -24,10 +24,12 @@ router = APIRouter(prefix="/practice", tags=["practice"])
 _MANAGER_ROLES = {"admin", "trainer"}
 
 
-def _to_session_read(s) -> SessionRead:
+def _to_session_read(s, seq: int = 0) -> SessionRead:
     persona = s.persona or {}
     return SessionRead(
         id=s.id,
+        user_id=s.user_id,
+        seq=seq,
         scene=s.scene,
         scene_name=persona.get("scene_name", s.scene),
         personality_name=persona.get("personality_name", s.personality),
@@ -46,7 +48,7 @@ def start_session(
     user: User = Depends(get_current_user),
 ):
     s = service.start_session(db, payload.scene_key, payload.user_id or user.username, payload.seed)
-    return _to_session_read(s)
+    return _to_session_read(s, service.seq_of(db, s))
 
 
 @router.get("/scenes", response_model=list[SceneInfo], dependencies=[Depends(get_current_user)])
@@ -67,7 +69,7 @@ def list_sessions(
     user: User = Depends(get_current_user),
 ):
     view_all = all and user.role in _MANAGER_ROLES
-    total, items = service.list_sessions(
+    total, items, seq_map = service.list_sessions(
         db,
         user_id=None if view_all else user.username,
         scene=scene,
@@ -77,7 +79,7 @@ def list_sessions(
         limit=limit,
         offset=offset,
     )
-    return SessionList(total=total, items=[_to_session_read(s) for s in items])
+    return SessionList(total=total, items=[_to_session_read(s, seq_map.get(s.id, 0)) for s in items])
 
 
 @router.get(
@@ -89,7 +91,7 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
     s = service.get_session(db, session_id)
     if s is None:
         raise HTTPException(status_code=404, detail="会话不存在")
-    return _to_session_read(s)
+    return _to_session_read(s, service.seq_of(db, s))
 
 
 @router.get("/sessions/{session_id}/turns", response_model=TurnList)
@@ -128,7 +130,7 @@ def end_session(session_id: int, db: Session = Depends(get_db)):
         s = service.end_session(db, session_id)
     except service.PracticeError as e:
         raise HTTPException(status_code=409, detail=str(e))
-    return _to_session_read(s)
+    return _to_session_read(s, service.seq_of(db, s))
 
 
 @router.post(
