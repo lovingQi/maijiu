@@ -14,6 +14,7 @@ from app.auth import models as auth_models  # noqa: F401
 from app.knowledge import models  # noqa: F401
 from app.metering import models as metering_models  # noqa: F401
 from app.practice import models as practice_models  # noqa: F401
+from app.safety import models as safety_models  # noqa: F401
 from app.scoring import models as scoring_models  # noqa: F401
 
 

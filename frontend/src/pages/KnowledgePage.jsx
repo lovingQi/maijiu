@@ -33,6 +33,7 @@ export default function KnowledgePage() {
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
   const [form] = Form.useForm()
 
   const load = async () => {
@@ -51,16 +52,50 @@ export default function KnowledgePage() {
     load()
   }, [])
 
-  const create = async () => {
+  const openCreate = () => {
+    setEditing(null)
+    form.resetFields()
+    setOpen(true)
+  }
+
+  const openEdit = (row) => {
+    setEditing(row)
+    form.setFieldsValue({
+      category: row.category,
+      title: row.title,
+      product_ref: row.product_ref,
+      body: row.body,
+      tags: row.tags || [],
+    })
+    setOpen(true)
+  }
+
+  const save = async () => {
     const values = await form.validateFields()
     try {
-      await api.createKnowledge(values)
-      message.success('已创建草稿')
+      if (editing) {
+        await api.updateKnowledge(editing.id, values)
+        message.success('已保存（需重新发布生效）')
+      } else {
+        await api.createKnowledge(values)
+        message.success('已创建草稿')
+      }
       setOpen(false)
       form.resetFields()
+      setEditing(null)
       load()
     } catch (e) {
-      message.error('创建失败：' + e.message)
+      message.error('保存失败：' + e.message)
+    }
+  }
+
+  const submit = async (id) => {
+    try {
+      await api.submitKnowledge(id)
+      message.success('已提审')
+      load()
+    } catch (e) {
+      message.error('提审失败：' + e.message)
     }
   }
 
@@ -98,9 +133,15 @@ export default function KnowledgePage() {
     },
     {
       title: '操作',
-      width: 160,
+      width: 240,
       render: (_, row) => (
         <Space>
+          <Button size="small" type="link" onClick={() => openEdit(row)}>
+            编辑
+          </Button>
+          <Button size="small" type="link" onClick={() => submit(row.id)}>
+            提审
+          </Button>
           <Button size="small" type="link" onClick={() => publish(row.id)}>
             发布
           </Button>
@@ -120,7 +161,7 @@ export default function KnowledgePage() {
       extra={
         <Space>
           <Button onClick={load}>刷新</Button>
-          <Button type="primary" onClick={() => setOpen(true)}>
+          <Button type="primary" onClick={openCreate}>
             新建知识
           </Button>
         </Space>
@@ -128,7 +169,15 @@ export default function KnowledgePage() {
     >
       <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
-      <Modal title="新建知识条目" open={open} onCancel={() => setOpen(false)} onOk={create}>
+      <Modal
+        title={editing ? `编辑知识条目 #${editing.id}` : '新建知识条目'}
+        open={open}
+        onCancel={() => {
+          setOpen(false)
+          setEditing(null)
+        }}
+        onOk={save}
+      >
         <Form form={form} layout="vertical" initialValues={{ category: 'product' }}>
           <Form.Item name="category" label="类别" rules={[{ required: true }]}>
             <Select options={CATEGORIES} />
@@ -138,6 +187,9 @@ export default function KnowledgePage() {
           </Form.Item>
           <Form.Item name="product_ref" label="关联酒款">
             <Input placeholder="如：飞天茅台" />
+          </Form.Item>
+          <Form.Item name="tags" label="标签">
+            <Select mode="tags" placeholder="回车添加标签" />
           </Form.Item>
           <Form.Item name="body" label="正文">
             <Input.TextArea rows={5} placeholder="产品参数 / 卖点 / 话术 / 客户画像等" />

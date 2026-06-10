@@ -6,15 +6,20 @@ from app.auth.deps import get_current_user
 from app.auth.models import User
 from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
+from app.persona.catalog import SCENES
 from app.practice import service
 from app.practice.schemas import (
     MessageRequest,
     MessageResponse,
+    SceneInfo,
+    SessionList,
     SessionRead,
     StartSessionRequest,
 )
 
 router = APIRouter(prefix="/practice", tags=["practice"])
+
+_MANAGER_ROLES = {"admin", "trainer"}
 
 
 def _to_session_read(s) -> SessionRead:
@@ -42,6 +47,37 @@ def start_session(
     return _to_session_read(s)
 
 
+@router.get("/scenes", response_model=list[SceneInfo], dependencies=[Depends(get_current_user)])
+def list_scenes():
+    return [SceneInfo(key=s.key, name=s.name) for s in SCENES.values()]
+
+
+@router.get("/sessions", response_model=SessionList)
+def list_sessions(
+    scene: str | None = None,
+    personality: str | None = None,
+    outcome: str | None = None,
+    status: str | None = None,
+    all: bool = Query(default=False, description="管理/培训可查全部用户"),
+    limit: int = Query(default=20, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    view_all = all and user.role in _MANAGER_ROLES
+    total, items = service.list_sessions(
+        db,
+        user_id=None if view_all else user.username,
+        scene=scene,
+        personality=personality,
+        outcome=outcome,
+        status=status,
+        limit=limit,
+        offset=offset,
+    )
+    return SessionList(total=total, items=[_to_session_read(s) for s in items])
+
+
 @router.get(
     "/sessions/{session_id}",
     response_model=SessionRead,
@@ -51,6 +87,19 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
     s = service.get_session(db, session_id)
     if s is None:
         raise HTTPException(status_code=404, detail="会话不存在")
+    return _to_session_read(s)
+
+
+@router.post(
+    "/sessions/{session_id}/end",
+    response_model=SessionRead,
+    dependencies=[Depends(get_current_user)],
+)
+def end_session(session_id: int, db: Session = Depends(get_db)):
+    try:
+        s = service.end_session(db, session_id)
+    except service.PracticeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     return _to_session_read(s)
 
 

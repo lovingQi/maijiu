@@ -32,6 +32,10 @@ class ContentSafety:
     def add_words(self, words: list[str]) -> None:
         self._words.update(w for w in words if w)
 
+    def set_words(self, words: set[str]) -> None:
+        """整体替换敏感词集合（供后台维护后刷新）。"""
+        self._words = {w for w in words if w}
+
     def _scan(self, text: str) -> tuple[str, list[str]]:
         hits: list[str] = []
         out = text or ""

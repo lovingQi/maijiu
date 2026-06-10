@@ -11,16 +11,11 @@ import {
   Empty,
   Descriptions,
   Divider,
+  Tooltip,
 } from 'antd'
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
-
-const SCENES = [
-  { value: '', label: '随机场景' },
-  { value: 'store_reception', label: '门店接待' },
-  { value: 'dealer_negotiation', label: '经销商谈判' },
-]
 
 const OUTCOME = {
   deal: { color: 'success', label: '成交' },
@@ -30,6 +25,9 @@ const OUTCOME = {
 
 export default function PracticePage() {
   const [scene, setScene] = useState('')
+  const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
+  const [voices, setVoices] = useState([])
+  const [voice, setVoice] = useState('zh-female-warm')
   const [reveal, setReveal] = useState(true)
   const [session, setSession] = useState(null)
   const [messages, setMessages] = useState([])
@@ -54,6 +52,16 @@ export default function PracticePage() {
       .voiceStatus()
       .then((s) => setVoiceReady(s.asr_ready))
       .catch(() => setVoiceReady(false))
+    api
+      .scenes()
+      .then((list) =>
+        setScenes([{ value: '', label: '随机场景' }, ...list.map((s) => ({ value: s.key, label: s.name }))]),
+      )
+      .catch(() => {})
+    api
+      .voices()
+      .then((r) => setVoices((r.voices || []).map((v) => ({ value: v.id, label: v.name }))))
+      .catch(() => {})
     return () => {
       if (wsRef.current) wsRef.current.close()
     }
@@ -62,7 +70,8 @@ export default function PracticePage() {
   useEffect(() => {
     sessionRef.current = session
     revealRef.current = reveal
-  }, [session, reveal])
+    voiceRef.current = voice
+  }, [session, reveal, voice])
 
   const start = async () => {
     setLoading(true)
@@ -114,6 +123,21 @@ export default function PracticePage() {
       message.success('战报已生成')
     } catch (e) {
       message.error('评估失败：' + e.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const endLocal = async () => {
+    if (!session) return
+    setLoading(true)
+    try {
+      const s = await api.endSession(session.id)
+      setEnded(true)
+      setOutcome(s.outcome)
+      message.success('本局已结束，可生成战报')
+    } catch (e) {
+      message.error('结束失败：' + e.message)
     } finally {
       setLoading(false)
     }
@@ -228,7 +252,15 @@ export default function PracticePage() {
       <Card>
         <Space wrap>
           <span>场景：</span>
-          <Select value={scene} onChange={setScene} options={SCENES} style={{ width: 140 }} />
+          <Select value={scene} onChange={setScene} options={scenes} style={{ width: 140 }} />
+          <span>音色：</span>
+          <Select
+            value={voice}
+            onChange={setVoice}
+            options={voices}
+            style={{ width: 160 }}
+            placeholder="默认音色"
+          />
           <span>教学模式（看隐藏状态）：</span>
           <Switch checked={reveal} onChange={setReveal} />
           <Button type="primary" loading={loading} onClick={start}>
@@ -317,6 +349,13 @@ export default function PracticePage() {
               </Button>
             </Space.Compact>
 
+            {session && !ended && (
+              <Tooltip title="建议进行 ≥6 轮再结束，评分更可靠（不强制）">
+                <Button style={{ marginTop: 12 }} onClick={endLocal} loading={loading}>
+                  结束本局
+                </Button>
+              </Tooltip>
+            )}
             {ended && (
               <Button type="primary" ghost style={{ marginTop: 12 }} onClick={evaluate} loading={loading}>
                 生成战报

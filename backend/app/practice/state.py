@@ -115,6 +115,14 @@ def select_strategy(state: HiddenState, personality_key: str) -> Strategy:
 _OBJECTIONS = {
     "store_reception": ["价格太贵了", "不确定是不是正品", "送礼担心档次不够"],
     "dealer_negotiation": ["利润空间太薄", "动销没有保障", "市场支持力度不够"],
+    "business_banquet": ["这酒撑得起商务场合吗", "能开发票走公账吗", "档次会不会不够看"],
+    "wedding_banquet": ["量大能不能再便宜点", "喝不完能不能退", "喜宴这寓意够不够好"],
+    "festival_group": ["礼盒包装够不够体面", "能按时批量配送吗", "开票报销方不方便"],
+    "online_live": ["网上的能保证是正品吗", "比别家直播间还贵", "口感到底怎么样"],
+    "repeat_customer": ["老顾客没有更优惠吗", "和上次买的有啥不一样", "这次值得囤货吗"],
+    "collection_invest": ["这个年份有升值空间吗", "怎么保证不是假酒", "存量会不会太多不稀缺"],
+    "restaurant_channel": ["利润空间太薄", "卖不动怎么办", "铺货和退换政策是什么"],
+    "complaint_dispute": ["这酒我怀疑是假的", "喝着不对你们怎么处理", "之前的承诺没兑现"],
 }
 
 

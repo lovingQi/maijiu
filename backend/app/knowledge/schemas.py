@@ -53,6 +53,24 @@ class PublishResult(BaseModel):
     chunks: int
 
 
+class AuditLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor: str
+    action: str
+    target_type: str
+    target_id: str | None = None
+    before: dict | None = None
+    after: dict | None = None
+    ts: datetime
+
+
+class AuditLogList(BaseModel):
+    total: int
+    items: list[AuditLogRead]
+
+
 class SearchResultItem(BaseModel):
     chunk_id: int
     item_id: int

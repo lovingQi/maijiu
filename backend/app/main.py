@@ -15,6 +15,18 @@ setup_logging(settings.log_level)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"启动 {settings.app_name} (env={settings.app_env})")
+    # 预热：把库内敏感词加载进内存审核器（失败不阻断启动）
+    try:
+        from app.db.session import SessionLocal
+        from app.safety.service import reload_into_safety
+
+        db = SessionLocal()
+        try:
+            reload_into_safety(db)
+        finally:
+            db.close()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"敏感词预热失败（忽略）：{e}")
     yield
     logger.info(f"关闭 {settings.app_name}")
 

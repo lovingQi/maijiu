@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.cache import session_cache
@@ -58,6 +58,58 @@ def start_session(
 
 def get_session(db: Session, session_id: int) -> PracticeSession | None:
     return db.get(PracticeSession, session_id)
+
+
+def end_session(db: Session, session_id: int) -> PracticeSession:
+    """手动结束本局：按当前隐藏状态判定成交结果并收尾。"""
+    session = db.get(PracticeSession, session_id)
+    if session is None:
+        raise PracticeError("会话不存在")
+    if session.status == SessionStatus.ended:
+        raise PracticeError("会话已结束")
+    state = HiddenState.from_dict(session.hidden_state or {})
+    outcome = Outcome.deal if state.purchase_intent >= 70 else Outcome.no_deal
+    session.status = SessionStatus.ended
+    session.outcome = outcome.value
+    session.ended_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(session)
+    session_cache.set_state(session_id, session.hidden_state)
+    return session
+
+
+def list_sessions(
+    db: Session,
+    *,
+    user_id: str | None = None,
+    scene: str | None = None,
+    personality: str | None = None,
+    outcome: str | None = None,
+    status: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[int, list[PracticeSession]]:
+    """列出对练会话；user_id 为 None 时不限用户（管理/培训查全部）。"""
+    stmt = select(PracticeSession)
+    count_stmt = select(func.count(PracticeSession.id))
+    filters = []
+    if user_id is not None:
+        filters.append(PracticeSession.user_id == user_id)
+    if scene:
+        filters.append(PracticeSession.scene == scene)
+    if personality:
+        filters.append(PracticeSession.personality == personality)
+    if outcome:
+        filters.append(PracticeSession.outcome == outcome)
+    if status:
+        filters.append(PracticeSession.status == status)
+    for f in filters:
+        stmt = stmt.where(f)
+        count_stmt = count_stmt.where(f)
+    total = db.execute(count_stmt).scalar_one()
+    stmt = stmt.order_by(PracticeSession.created_at.desc()).limit(limit).offset(offset)
+    items = list(db.execute(stmt).scalars().all())
+    return total, items
 
 
 def _history(db: Session, session_id: int) -> list[dict]:

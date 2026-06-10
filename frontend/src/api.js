@@ -53,6 +53,12 @@ export const api = {
   startSession: (body) =>
     request('/practice/sessions', { method: 'POST', body: JSON.stringify(body) }),
   getSession: (id) => request(`/practice/sessions/${id}`),
+  endSession: (id) => request(`/practice/sessions/${id}/end`, { method: 'POST' }),
+  scenes: () => request('/practice/scenes'),
+  listSessions: (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return request(`/practice/sessions${q ? '?' + q : ''}`)
+  },
   sendMessage: (id, content, reveal) =>
     request(`/practice/sessions/${id}/messages?reveal=${reveal ? 'true' : 'false'}`, {
       method: 'POST',
@@ -61,6 +67,14 @@ export const api = {
   // 评分战报
   evaluate: (id) => request(`/scoring/sessions/${id}/evaluate`, { method: 'POST' }),
   getReport: (id) => request(`/scoring/sessions/${id}/report`),
+  // 评分配置（admin/trainer）
+  listDimensions: () => request('/scoring/dimensions'),
+  seedDimensions: () => request('/scoring/dimensions/seed', { method: 'POST' }),
+  updateDimension: (key, body) =>
+    request(`/scoring/dimensions/${key}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  getDealConfig: () => request('/scoring/deal-config'),
+  updateDealConfig: (body) =>
+    request('/scoring/deal-config', { method: 'PATCH', body: JSON.stringify(body) }),
   // 问答
   ask: (question, includeTrace) =>
     request(`/qa/ask?include_trace=${includeTrace ? 'true' : 'false'}`, {
@@ -74,14 +88,28 @@ export const api = {
   },
   createKnowledge: (body) =>
     request('/knowledge/items', { method: 'POST', body: JSON.stringify(body) }),
+  updateKnowledge: (id, body) =>
+    request(`/knowledge/items/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  submitKnowledge: (id) => request(`/knowledge/items/${id}/submit`, { method: 'POST' }),
   publishKnowledge: (id) => request(`/knowledge/items/${id}/publish`, { method: 'POST' }),
   deleteKnowledge: (id) => request(`/knowledge/items/${id}`, { method: 'DELETE' }),
   search: (q) => request(`/retrieval/search?q=${encodeURIComponent(q)}`),
+  // 操作日志（admin/trainer）
+  listAuditLogs: (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return request(`/knowledge/audit-logs${q ? '?' + q : ''}`)
+  },
+  // 敏感词（admin/trainer）
+  listSensitiveWords: () => request('/safety/sensitive-words'),
+  addSensitiveWord: (word) =>
+    request('/safety/sensitive-words', { method: 'POST', body: JSON.stringify({ word }) }),
+  deleteSensitiveWord: (id) => request(`/safety/sensitive-words/${id}`, { method: 'DELETE' }),
   // 计量
   metering: () => request('/metering/dashboard'),
   health: () => request('/health'),
   // 语音
   voiceStatus: () => request('/voice/status'),
+  voices: () => request('/voice/voices'),
   // 鉴权
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),

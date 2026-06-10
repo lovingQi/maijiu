@@ -153,6 +153,33 @@ def publish_item(db: Session, item_id: int, actor: str = "system") -> tuple[Know
     return item, chunk_count
 
 
+def list_audit(
+    db: Session,
+    *,
+    action: str | None = None,
+    target_type: str | None = None,
+    actor: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[int, list[AuditLog]]:
+    stmt = select(AuditLog)
+    count_stmt = select(func.count(AuditLog.id))
+    filters = []
+    if action:
+        filters.append(AuditLog.action == action)
+    if target_type:
+        filters.append(AuditLog.target_type == target_type)
+    if actor:
+        filters.append(AuditLog.actor == actor)
+    for f in filters:
+        stmt = stmt.where(f)
+        count_stmt = count_stmt.where(f)
+    total = db.execute(count_stmt).scalar_one()
+    stmt = stmt.order_by(AuditLog.ts.desc()).limit(limit).offset(offset)
+    rows = list(db.execute(stmt).scalars().all())
+    return total, rows
+
+
 def delete_item(db: Session, item_id: int, actor: str = "system") -> bool:
     item = db.get(KnowledgeItem, item_id)
     if item is None:

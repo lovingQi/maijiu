@@ -22,6 +22,16 @@ class SessionRead(BaseModel):
     created_at: datetime
 
 
+class SessionList(BaseModel):
+    total: int
+    items: list[SessionRead]
+
+
+class SceneInfo(BaseModel):
+    key: str
+    name: str
+
+
 class MessageRequest(BaseModel):
     content: str = Field(..., min_length=1, description="销售本轮发言")
 

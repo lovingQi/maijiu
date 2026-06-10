@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.knowledge import service
 from app.knowledge.models import KnowledgeCategory, KnowledgeStatus
 from app.knowledge.schemas import (
+    AuditLogList,
     KnowledgeItemCreate,
     KnowledgeItemList,
     KnowledgeItemRead,
@@ -45,6 +46,21 @@ def list_items(
         db, category=category, status=status, q=q, limit=limit, offset=offset
     )
     return KnowledgeItemList(total=total, items=items)
+
+
+@router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(_editor)])
+def list_audit_logs(
+    action: str | None = None,
+    target_type: str | None = None,
+    actor: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    total, rows = service.list_audit(
+        db, action=action, target_type=target_type, actor=actor, limit=limit, offset=offset
+    )
+    return AuditLogList(total=total, items=rows)
 
 
 @router.get("/items/{item_id}", response_model=KnowledgeItemRead)
