@@ -19,7 +19,11 @@ from app.agent.tools import (
     reset_agent_context,
     set_agent_context,
 )
-from app.model_gateway.langchain_adapter import GatewayChatModel
+from app.model_gateway.langchain_adapter import (
+    GatewayChatModel,
+    reset_selected_model,
+    set_selected_model,
+)
 
 _SYSTEM_PROMPT = (
     "你是白酒销售知识助手。回答用户的物料/产品/话术类问题时，必须先调用 retrieve 工具"
@@ -34,10 +38,13 @@ def get_qa_agent() -> Any:
     return create_react_agent(model, langchain_tools())
 
 
-def run_qa_agent(db: Session, question: str, top_k: int | None = None) -> dict:
-    """运行 LangGraph 智能体，返回 {answer, sources}。"""
+def run_qa_agent(
+    db: Session, question: str, top_k: int | None = None, model: str | None = None
+) -> dict:
+    """运行 LangGraph 智能体，返回 {answer, sources}。model 指定本次模型（None=默认主力）。"""
     agent = get_qa_agent()
     token = set_agent_context(db=db, top_k=top_k)
+    model_token = set_selected_model(model)
     try:
         state = agent.invoke(
             {
@@ -56,5 +63,6 @@ def run_qa_agent(db: Session, question: str, top_k: int | None = None) -> dict:
                 break
         sources = list(collected_sources())
     finally:
+        reset_selected_model(model_token)
         reset_agent_context(token)
     return {"answer": answer, "sources": sources}

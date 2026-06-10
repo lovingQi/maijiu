@@ -124,7 +124,9 @@ def _personality_dynamics(personality_key: str) -> dict:
     return pers.dynamics if pers else {}
 
 
-def handle_turn(db: Session, session_id: int, utterance: str, reveal: bool = False) -> dict:
+def handle_turn(
+    db: Session, session_id: int, utterance: str, reveal: bool = False, model: str | None = None
+) -> dict:
     session = db.get(PracticeSession, session_id)
     if session is None:
         raise PracticeError("会话不存在")
@@ -188,7 +190,7 @@ def handle_turn(db: Session, session_id: int, utterance: str, reveal: bool = Fal
     # 生成客户回复 + 输出审核
     history_with_sales = history + [{"role": "sales", "content": utterance}]
     raw_reply = customer.generate_customer_reply(
-        session.persona, state, strategy, window(history_with_sales), utterance
+        session.persona, state, strategy, window(history_with_sales), utterance, model=model
     )
     out_check = safety.check_output(raw_reply)
     reply = out_check.filtered_text

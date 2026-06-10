@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Card, Input, Button, List, Typography, Tag, message, Empty, Switch, Space } from 'antd'
+import { useEffect, useState } from 'react'
+import { Card, Input, Button, List, Typography, Tag, message, Empty, Switch, Space, Select } from 'antd'
 import { api } from '../api.js'
 
 const { TextArea } = Input
@@ -10,13 +10,25 @@ export default function QAPage() {
   const [trace, setTrace] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
+  const [models, setModels] = useState([])
+  const [model, setModel] = useState('')
+
+  useEffect(() => {
+    api
+      .models()
+      .then((r) => {
+        setModels((r.items || []).map((m) => ({ value: m.id, label: m.name })))
+        if (r.default) setModel(r.default)
+      })
+      .catch(() => {})
+  }, [])
 
   const ask = async () => {
     const q = question.trim()
     if (!q) return
     setLoading(true)
     try {
-      const r = await api.ask(q, trace)
+      const r = await api.ask(q, trace, model)
       setResult(r)
     } catch (e) {
       message.error('提问失败：' + e.message)
@@ -34,10 +46,18 @@ export default function QAPage() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <Space style={{ marginTop: 12 }}>
+        <Space style={{ marginTop: 12 }} wrap>
           <Button type="primary" loading={loading} onClick={ask}>
             提问
           </Button>
+          <span>模型：</span>
+          <Select
+            value={model}
+            onChange={setModel}
+            options={models}
+            style={{ width: 180 }}
+            placeholder="默认主力"
+          />
           <span>显示推理轨迹：</span>
           <Switch checked={trace} onChange={setTrace} />
         </Space>

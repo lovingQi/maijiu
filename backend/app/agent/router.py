@@ -14,6 +14,7 @@ router = APIRouter(prefix="/qa", tags=["qa"])
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1)
     top_k: int | None = Field(default=None, ge=1, le=20)
+    model: str | None = Field(default=None, description="本次使用的模型 id；留空用默认主力")
 
 
 class Source(BaseModel):
@@ -37,7 +38,7 @@ class AskResponse(BaseModel):
     dependencies=[Depends(get_current_user), Depends(rate_limiter("qa", 30, 60))],
 )
 def ask(payload: AskRequest, include_trace: bool = Query(default=False), db: Session = Depends(get_db)):
-    result = answer_question(db, payload.question, payload.top_k)
+    result = answer_question(db, payload.question, payload.top_k, payload.model)
     if not include_trace:
         result["trace"] = []
     return AskResponse(**result)

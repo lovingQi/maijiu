@@ -5,8 +5,14 @@
 """
 
 # model -> (prompt_per_1k, completion_per_1k)
+# 单价来源：SiliconFlow 定价（元/百万 tokens）换算为 元/1K tokens（÷1000）。
 PRICING: dict[str, tuple[float, float]] = {
     "echo": (0.0, 0.0),
+    "deepseek-ai/DeepSeek-V3.2": (0.002, 0.003),
+    "deepseek-ai/DeepSeek-V3": (0.002, 0.008),
+    "Qwen/Qwen3.5-27B": (0.0006, 0.0048),
+    "Pro/zai-org/GLM-5.1": (0.006, 0.024),
+    "Qwen/Qwen3.5-9B": (0.0001, 0.00015),
 }
 
 

@@ -13,14 +13,32 @@ settings = get_settings()
 
 
 class ModelGateway:
-    def __init__(self, providers: list[LLMProvider]):
+    def __init__(
+        self,
+        providers: list[LLMProvider],
+        catalog: dict[str, LLMProvider] | None = None,
+        catalog_items: list[dict] | None = None,
+        default_model: str = "",
+    ):
         # 至少保证有一个 provider（Echo 兜底）
         self._providers = providers or [EchoLLMProvider()]
+        # 可选模型菜单：model_id -> provider；用于"按次主动选模型"
+        self._catalog = catalog or {}
+        self._catalog_items = catalog_items or []
+        self._default_model = default_model
 
     @property
     def is_placeholder(self) -> bool:
         """当前唯一可用的是占位实现时为 True。"""
         return all(p.is_placeholder for p in self._providers)
+
+    def catalog_items(self) -> list[dict]:
+        """返回可选模型菜单 [{id, name}]（供前端下拉）。"""
+        return list(self._catalog_items)
+
+    def default_model(self) -> str:
+        """返回默认模型 id（即主力模型）。"""
+        return self._default_model
 
     def chat(
         self,
@@ -31,11 +49,20 @@ class ModelGateway:
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        model: str | None = None,
     ) -> ChatResult:
         import time
 
+        # 显式选定且在白名单（菜单）内：选定优先，失败仍按主力->备用降级
+        providers = self._providers
+        if model and model in self._catalog:
+            selected = self._catalog[model]
+            providers = [selected] + [
+                p for p in self._providers if getattr(p, "_model", None) != model
+            ]
+
         last_error: Exception | None = None
-        for provider in self._providers:
+        for provider in providers:
             try:
                 t0 = time.perf_counter()
                 result = provider.chat(
@@ -102,11 +129,47 @@ def _build_providers() -> list[LLMProvider]:
     return providers
 
 
+def _build_catalog() -> tuple[dict[str, LLMProvider], list[dict]]:
+    """解析 LLM_CATALOG（可选模型菜单），返回 (model_id->provider, [{id,name}])。
+
+    条目格式：model_id|显示名，逗号分隔；菜单各模型共用 LLM_CATALOG_API_KEY/BASE_URL。
+    """
+    import os
+
+    catalog: dict[str, LLMProvider] = {}
+    items: list[dict] = []
+    key = os.getenv("LLM_CATALOG_API_KEY", "")
+    url = os.getenv("LLM_CATALOG_BASE_URL", "")
+    raw = os.getenv("LLM_CATALOG", "")
+    if not (key and url and raw):
+        return catalog, items
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        mid, _, name = entry.partition("|")
+        mid = mid.strip()
+        name = name.strip() or mid
+        if not mid or mid in catalog:
+            continue
+        catalog[mid] = HTTPLLMProvider(mid, key, url, mid)
+        items.append({"id": mid, "name": name})
+    return catalog, items
+
+
 _gateway: ModelGateway | None = None
 
 
 def get_model_gateway() -> ModelGateway:
+    import os
+
     global _gateway
     if _gateway is None:
-        _gateway = ModelGateway(_build_providers())
+        catalog, items = _build_catalog()
+        _gateway = ModelGateway(
+            _build_providers(),
+            catalog=catalog,
+            catalog_items=items,
+            default_model=os.getenv("LLM_PRIMARY_MODEL", ""),
+        )
     return _gateway

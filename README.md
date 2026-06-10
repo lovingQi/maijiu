@@ -79,6 +79,8 @@ cp .env.example .env
 # 按所选大模型 / 语音厂商填写 .env 中的 API Key
 ```
 
+> **大模型默认主力为 SiliconFlow `deepseek-ai/DeepSeek-V3.2`，备用 `Qwen/Qwen3.5-9B`**（见 `.env` 的 `LLM_PRIMARY_*` / `LLM_FALLBACK_*`）。销售陪练与物料问答页支持**主动选择本次模型**：菜单由 `.env` 的 `LLM_CATALOG` 配置（默认含 DeepSeek-V3.2 / DeepSeek-V3 / Qwen3.5-27B / GLM-5.1），未选用默认主力、所选失败自动降级到备用。
+
 2. 启动依赖（PostgreSQL+pgvector、Redis）：
 
 ```bash

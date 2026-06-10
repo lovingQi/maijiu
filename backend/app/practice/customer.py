@@ -48,6 +48,7 @@ def generate_customer_reply(
     strategy: Strategy,
     history: list[dict],
     sales_utterance: str,
+    model: str | None = None,
 ) -> str:
     gw = get_model_gateway()
     if gw.is_placeholder:
@@ -60,13 +61,15 @@ def generate_customer_reply(
         Strategy.yield_: "表现出松动，接近成交但希望再要点好处。",
     }[strategy]
 
-    messages = [ChatMessage(role="system", content=_persona_system_prompt(persona))]
+    # 注：本轮策略并入开头 system；不可在 user/assistant 之后再放 system，
+    # 否则 Qwen3.5 等模型会报 "System message must be at the beginning."（400）。
+    system_prompt = _persona_system_prompt(persona) + f"\n【本轮策略】{strategy_hint}"
+    messages = [ChatMessage(role="system", content=system_prompt)]
     for turn in history[-8:]:  # 滑动窗口
         role = "assistant" if turn.get("role") == "ai_customer" else "user"
         messages.append(ChatMessage(role=role, content=turn.get("content", "")))
     messages.append(ChatMessage(role="user", content=sales_utterance))
-    messages.append(ChatMessage(role="system", content=f"【本轮策略】{strategy_hint}"))
 
-    result = gw.chat(messages, app="practice", temperature=0.8, max_tokens=300)
+    result = gw.chat(messages, app="practice", temperature=0.8, max_tokens=300, model=model)
     _, cleaned = validate_in_character(result.content)
     return cleaned

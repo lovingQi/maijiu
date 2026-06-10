@@ -115,7 +115,9 @@ def send_message(
     db: Session = Depends(get_db),
 ):
     try:
-        result = service.handle_turn(db, session_id, payload.content, reveal=reveal)
+        result = service.handle_turn(
+            db, session_id, payload.content, reveal=reveal, model=payload.model
+        )
     except service.PracticeError as e:
         raise HTTPException(status_code=409, detail=str(e))
     return MessageResponse(**result)

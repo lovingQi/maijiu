@@ -34,6 +34,7 @@ class SceneInfo(BaseModel):
 
 class MessageRequest(BaseModel):
     content: str = Field(..., min_length=1, description="销售本轮发言")
+    model: str | None = Field(default=None, description="本轮使用的模型 id；留空用默认主力")
 
 
 class MessageResponse(BaseModel):

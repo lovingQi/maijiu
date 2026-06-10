@@ -59,10 +59,10 @@ export const api = {
     const q = new URLSearchParams(params).toString()
     return request(`/practice/sessions${q ? '?' + q : ''}`)
   },
-  sendMessage: (id, content, reveal) =>
+  sendMessage: (id, content, reveal, model) =>
     request(`/practice/sessions/${id}/messages?reveal=${reveal ? 'true' : 'false'}`, {
       method: 'POST',
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, model }),
     }),
   // 评分战报
   evaluate: (id) => request(`/scoring/sessions/${id}/evaluate`, { method: 'POST' }),
@@ -76,11 +76,13 @@ export const api = {
   updateDealConfig: (body) =>
     request('/scoring/deal-config', { method: 'PATCH', body: JSON.stringify(body) }),
   // 问答
-  ask: (question, includeTrace) =>
+  ask: (question, includeTrace, model) =>
     request(`/qa/ask?include_trace=${includeTrace ? 'true' : 'false'}`, {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, model }),
     }),
+  // 可选模型菜单
+  models: () => request('/models'),
   // 知识管理
   listKnowledge: (params = {}) => {
     const q = new URLSearchParams(params).toString()

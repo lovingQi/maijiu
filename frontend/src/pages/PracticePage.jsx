@@ -26,6 +26,8 @@ const OUTCOME = {
 export default function PracticePage() {
   const [scene, setScene] = useState('')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
+  const [models, setModels] = useState([])
+  const [model, setModel] = useState('')
   const [voices, setVoices] = useState([])
   const [voice, setVoice] = useState('zh-female-warm')
   const [reveal, setReveal] = useState(true)
@@ -46,6 +48,7 @@ export default function PracticePage() {
   const revealRef = useRef(true)
   const audioChunksRef = useRef([])
   const voiceRef = useRef(null)
+  const modelRef = useRef(null)
 
   useEffect(() => {
     api
@@ -57,6 +60,13 @@ export default function PracticePage() {
       .then((list) =>
         setScenes([{ value: '', label: '随机场景' }, ...list.map((s) => ({ value: s.key, label: s.name }))]),
       )
+      .catch(() => {})
+    api
+      .models()
+      .then((r) => {
+        setModels((r.items || []).map((m) => ({ value: m.id, label: m.name })))
+        if (r.default) setModel(r.default)
+      })
       .catch(() => {})
     api
       .voices()
@@ -71,7 +81,8 @@ export default function PracticePage() {
     sessionRef.current = session
     revealRef.current = reveal
     voiceRef.current = voice
-  }, [session, reveal, voice])
+    modelRef.current = model
+  }, [session, reveal, voice, model])
 
   const start = async () => {
     setLoading(true)
@@ -98,7 +109,7 @@ export default function PracticePage() {
     setMessages((m) => [...m, { role: 'sales', content }])
     setLoading(true)
     try {
-      const r = await api.sendMessage(session.id, content, reveal)
+      const r = await api.sendMessage(session.id, content, reveal, model)
       setMessages((m) => [
         ...m,
         { role: 'customer', content: r.reply, strategy: r.strategy, blocked: r.blocked },
@@ -221,6 +232,7 @@ export default function PracticePage() {
           format: 'webm',
           voice: voiceRef.current,
           reveal: revealRef.current,
+          model: modelRef.current,
         }),
       )
       recorder.ondataavailable = (e) => {
@@ -253,6 +265,14 @@ export default function PracticePage() {
         <Space wrap>
           <span>场景：</span>
           <Select value={scene} onChange={setScene} options={scenes} style={{ width: 140 }} />
+          <span>模型：</span>
+          <Select
+            value={model}
+            onChange={setModel}
+            options={models}
+            style={{ width: 180 }}
+            placeholder="默认主力"
+          />
           <span>音色：</span>
           <Select
             value={voice}

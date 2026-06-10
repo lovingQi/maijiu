@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 from typing import Any, Sequence
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -23,6 +24,19 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
+
+# 本次智能体运行选定的模型（None=用默认主力）；在 invoke 前 set，_generate 内 get。
+_SELECTED_MODEL: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "selected_model", default=None
+)
+
+
+def set_selected_model(model: str | None) -> contextvars.Token:
+    return _SELECTED_MODEL.set(model)
+
+
+def reset_selected_model(token: contextvars.Token) -> None:
+    _SELECTED_MODEL.reset(token)
 
 
 def _to_chat_messages(messages: Sequence[BaseMessage]) -> list[ChatMessage]:
@@ -71,6 +85,7 @@ class GatewayChatModel(BaseChatModel):
             temperature=self.temperature,
             max_tokens=self.max_tokens,
             tools=tools,
+            model=_SELECTED_MODEL.get(),
         )
         if result.tool_calls:
             ai = AIMessage(

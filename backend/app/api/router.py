@@ -6,6 +6,7 @@ from app.api.routes import health
 from app.auth.router import router as auth_router
 from app.knowledge.router import router as knowledge_router
 from app.metering.router import router as metering_router
+from app.model_gateway.router import router as models_router
 from app.practice.router import router as practice_router
 from app.retrieval.router import router as retrieval_router
 from app.safety.router import router as safety_router
@@ -23,3 +24,4 @@ api_router.include_router(scoring_router)
 api_router.include_router(metering_router)
 api_router.include_router(voice_router)
 api_router.include_router(safety_router)
+api_router.include_router(models_router)
