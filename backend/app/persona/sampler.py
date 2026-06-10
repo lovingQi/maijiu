@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from app.persona.catalog import PERSONALITIES, SCENES, PersonalityVariant, Scene
 
 _SURNAMES = ["王", "李", "张", "刘", "陈", "赵", "黄", "周", "吴", "徐"]
+_ES_MALE_NAMES = ["Carlos", "José", "Antonio", "Juan", "Miguel"]
+_ES_FEMALE_NAMES = ["María", "Lucía", "Carmen", "Sofía", "Elena"]
 
 
 @dataclass
@@ -17,6 +19,8 @@ class PersonaInstance:
     scene: Scene
     personality: PersonalityVariant
     display_name: str
+    gender: str  # male / female
+    language: str  # zh / es
     initial_state: dict  # {trust, emotion, purchase_intent}
 
     def to_dict(self) -> dict:
@@ -26,6 +30,8 @@ class PersonaInstance:
             "personality": self.personality.key,
             "personality_name": self.personality.name,
             "display_name": self.display_name,
+            "gender": self.gender,
+            "language": self.language,
             "initial_state": self.initial_state,
         }
 
@@ -36,18 +42,27 @@ def _weighted_choice(rng: random.Random) -> PersonalityVariant:
     return rng.choices(variants, weights=weights, k=1)[0]
 
 
-def sample_persona(scene_key: str | None = None, seed: int | None = None) -> PersonaInstance:
+def sample_persona(
+    scene_key: str | None = None, seed: int | None = None, language: str = "zh"
+) -> PersonaInstance:
     rng = random.Random(seed)
     if scene_key and scene_key in SCENES:
         scene = SCENES[scene_key]
     else:
         scene = rng.choice(list(SCENES.values()))
     personality = _weighted_choice(rng)
-    display_name = rng.choice(_SURNAMES) + ("先生" if rng.random() < 0.6 else "女士")
+    lang = "es" if language == "es" else "zh"
+    gender = "male" if rng.random() < 0.6 else "female"
+    if lang == "es":
+        display_name = rng.choice(_ES_MALE_NAMES if gender == "male" else _ES_FEMALE_NAMES)
+    else:
+        display_name = rng.choice(_SURNAMES) + ("先生" if gender == "male" else "女士")
     return PersonaInstance(
         scene=scene,
         personality=personality,
         display_name=display_name,
+        gender=gender,
+        language=lang,
         initial_state={
             "trust": personality.init_trust,
             "emotion": personality.init_emotion,

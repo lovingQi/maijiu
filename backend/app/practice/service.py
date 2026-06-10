@@ -35,9 +35,13 @@ class PracticeError(Exception):
 
 
 def start_session(
-    db: Session, scene_key: str | None = None, user_id: str | None = None, seed: int | None = None
+    db: Session,
+    scene_key: str | None = None,
+    user_id: str | None = None,
+    seed: int | None = None,
+    language: str = "zh",
 ) -> PracticeSession:
-    persona = sample_persona(scene_key, seed=seed)
+    persona = sample_persona(scene_key, seed=seed, language=language)
     state = HiddenState.from_dict(persona.initial_state)
     session = PracticeSession(
         user_id=user_id,

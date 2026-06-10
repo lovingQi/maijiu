@@ -33,5 +33,12 @@ def resolve_voice(voice_id: str | None) -> str:
     return VENDOR_VOICE.get(vid, vid)
 
 
+def pick_voice(gender: str | None, language: str | None) -> str:
+    """按「语言 × 性别」选默认音色：用于未手动指定音色时与客户性别对齐。"""
+    if language == "es":
+        return "es-male-1" if gender == "male" else "es-female-1"
+    return "zh-male-steady" if gender == "male" else "zh-female-warm"
+
+
 def is_valid_voice(voice_id: str) -> bool:
     return any(v["id"] == voice_id for v in VOICES)

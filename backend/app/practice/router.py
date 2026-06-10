@@ -34,6 +34,8 @@ def _to_session_read(s, seq: int = 0) -> SessionRead:
         scene_name=persona.get("scene_name", s.scene),
         personality_name=persona.get("personality_name", s.personality),
         display_name=persona.get("display_name", "客户"),
+        gender=persona.get("gender"),
+        language=persona.get("language"),
         status=s.status.value if hasattr(s.status, "value") else str(s.status),
         outcome=s.outcome,
         turn_count=s.turn_count,
@@ -47,7 +49,10 @@ def start_session(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    s = service.start_session(db, payload.scene_key, payload.user_id or user.username, payload.seed)
+    s = service.start_session(
+        db, payload.scene_key, payload.user_id or user.username, payload.seed,
+        language=payload.language,
+    )
     return _to_session_read(s, service.seq_of(db, s))
 
 

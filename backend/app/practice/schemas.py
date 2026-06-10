@@ -8,6 +8,7 @@ class StartSessionRequest(BaseModel):
     scene_key: str | None = Field(default=None, description="门店接待 store_reception / 经销商谈判 dealer_negotiation；留空随机")
     user_id: str | None = None
     seed: int | None = Field(default=None, description="可选随机种子，便于复现")
+    language: str = Field(default="zh", description="客户/培训交流语言：zh 中文 / es 西班牙语")
 
 
 class SessionRead(BaseModel):
@@ -18,6 +19,8 @@ class SessionRead(BaseModel):
     scene_name: str
     personality_name: str
     display_name: str
+    gender: str | None = None
+    language: str | None = None
     status: str
     outcome: str | None = None
     turn_count: int

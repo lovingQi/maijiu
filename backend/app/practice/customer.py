@@ -25,10 +25,17 @@ def _persona_system_prompt(persona: dict) -> str:
     scene_ctx = scene.context if scene else ""
     pers_desc = pers.description if pers else ""
     pers_style = pers.style if pers else ""
+    language = persona.get("language", "zh")
+    lang_req = (
+        "请始终使用西班牙语（Español）与销售交流，不要使用中文。"
+        if language == "es"
+        else "请始终使用简体中文与销售交流。"
+    )
     return (
         f"你在扮演一位白酒销售场景中的【客户】，姓名{persona.get('display_name', '客户')}。\n"
         f"场景：{scene_ctx}\n"
         f"性格：{pers_desc} 说话风格：{pers_style}\n"
+        f"{lang_req}\n"
         "要求：①始终以客户身份对话，绝不承认自己是AI或语言模型；"
         "②回复简短口语化（1~3句）；③根据销售表现自然表现出态度变化。"
     )

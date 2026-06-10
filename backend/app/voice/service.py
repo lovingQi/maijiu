@@ -14,7 +14,7 @@ from app.db.session import SessionLocal
 from app.practice import service as practice_service
 from app.voice.asr import ASRUnavailable, get_asr_provider
 from app.voice.tts import get_tts_provider
-from app.voice.voices import DEFAULT_VOICE, VOICES
+from app.voice.voices import DEFAULT_VOICE, VOICES, pick_voice
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;\n])")
 
@@ -73,6 +73,18 @@ def start_session(scene_key: str | None, user_id: str | None = None, seed: int |
             "scene_name": persona.get("scene_name"),
             "personality_name": persona.get("personality_name"),
         }
+
+
+def voice_for_session(session_id: int, voice: str | None) -> str | None:
+    """未手动指定音色时，按会话客户的性别+语言返回默认音色（与角色性别对齐）。"""
+    if voice:
+        return voice
+    with SessionLocal() as db:
+        s = practice_service.get_session(db, session_id)
+        persona = (s.persona if s else {}) or {}
+    if not persona:
+        return None
+    return pick_voice(persona.get("gender"), persona.get("language"))
 
 
 def practice_turn(

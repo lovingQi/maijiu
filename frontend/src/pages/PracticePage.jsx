@@ -44,11 +44,12 @@ function lastStateOf(turns) {
 export default function PracticePage() {
   const [scene, setScene] = useState('')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
+  const [language, setLanguage] = useState('zh')
   const [modelItems, setModelItems] = useState([])
   const [model, setModel] = useState('')
   const [thinking, setThinking] = useState(false)
-  const [voices, setVoices] = useState([])
-  const [voice, setVoice] = useState('zh-female-warm')
+  const [voices, setVoices] = useState([{ value: '', label: '自动（随客户性别）' }])
+  const [voice, setVoice] = useState('')
   const [reveal, setReveal] = useState(true)
   const [voiceReady, setVoiceReady] = useState(false)
   const [recording, setRecording] = useState(false)
@@ -114,7 +115,15 @@ export default function PracticePage() {
         if (r.default) setModel(r.default)
       })
       .catch(() => {})
-    api.voices().then((r) => setVoices((r.voices || []).map((v) => ({ value: v.id, label: v.name })))).catch(() => {})
+    api
+      .voices()
+      .then((r) =>
+        setVoices([
+          { value: '', label: '自动（随客户性别）' },
+          ...(r.voices || []).map((v) => ({ value: v.id, label: v.name })),
+        ]),
+      )
+      .catch(() => {})
 
     api
       .listSessions({ status: 'active', limit: 50 })
@@ -176,7 +185,7 @@ export default function PracticePage() {
   const start = async () => {
     setLoading(true)
     try {
-      const s = await api.startSession({ scene_key: scene || null })
+      const s = await api.startSession({ scene_key: scene || null, language })
       setConvs((prev) => ({
         ...prev,
         [s.id]: { session: s, messages: [], ended: false, outcome: null, lastState: null, report: null },
@@ -401,6 +410,16 @@ export default function PracticePage() {
         <Space wrap>
           <span>场景：</span>
           <Select value={scene} onChange={setScene} options={scenes} style={{ width: 140 }} />
+          <span>语言：</span>
+          <Select
+            value={language}
+            onChange={setLanguage}
+            options={[
+              { value: 'zh', label: '中文' },
+              { value: 'es', label: '西班牙语' },
+            ]}
+            style={{ width: 110 }}
+          />
           <span>模型：</span>
           <Select value={model} onChange={setModel} options={modelOptions} style={{ width: 180 }} placeholder="默认主力" />
           <span>思考：</span>
