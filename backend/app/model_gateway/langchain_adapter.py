@@ -29,6 +29,8 @@ from app.model_gateway.schemas import ChatMessage
 _SELECTED_MODEL: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "selected_model", default=None
 )
+# 本次智能体运行是否开启"思考"。
+_THINKING: contextvars.ContextVar[bool] = contextvars.ContextVar("thinking", default=False)
 
 
 def set_selected_model(model: str | None) -> contextvars.Token:
@@ -37,6 +39,14 @@ def set_selected_model(model: str | None) -> contextvars.Token:
 
 def reset_selected_model(token: contextvars.Token) -> None:
     _SELECTED_MODEL.reset(token)
+
+
+def set_thinking(thinking: bool) -> contextvars.Token:
+    return _THINKING.set(thinking)
+
+
+def reset_thinking(token: contextvars.Token) -> None:
+    _THINKING.reset(token)
 
 
 def _to_chat_messages(messages: Sequence[BaseMessage]) -> list[ChatMessage]:
@@ -79,13 +89,21 @@ class GatewayChatModel(BaseChatModel):
     ) -> ChatResult:
         tools = kwargs.get("tools")
         chat_messages = _to_chat_messages(messages)
+        thinking = _THINKING.get()
+        if thinking:
+            from app.core.config import get_settings
+
+            max_tokens = get_settings().llm_think_max_tokens
+        else:
+            max_tokens = self.max_tokens
         result = get_model_gateway().chat(
             chat_messages,
             app=self.app,
             temperature=self.temperature,
-            max_tokens=self.max_tokens,
+            max_tokens=max_tokens,
             tools=tools,
             model=_SELECTED_MODEL.get(),
+            thinking=thinking,
         )
         if result.tool_calls:
             ai = AIMessage(

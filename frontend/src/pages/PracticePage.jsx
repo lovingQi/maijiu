@@ -26,8 +26,9 @@ const OUTCOME = {
 export default function PracticePage() {
   const [scene, setScene] = useState('')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
-  const [models, setModels] = useState([])
+  const [modelItems, setModelItems] = useState([])
   const [model, setModel] = useState('')
+  const [thinking, setThinking] = useState(false)
   const [voices, setVoices] = useState([])
   const [voice, setVoice] = useState('zh-female-warm')
   const [reveal, setReveal] = useState(true)
@@ -49,6 +50,21 @@ export default function PracticePage() {
   const audioChunksRef = useRef([])
   const voiceRef = useRef(null)
   const modelRef = useRef(null)
+  const thinkingRef = useRef(false)
+  const defaultModelRef = useRef('')
+
+  const modelOptions = modelItems
+    .filter((m) => !thinking || m.think)
+    .map((m) => ({ value: m.id, label: m.name }))
+
+  const onToggleThinking = (v) => {
+    setThinking(v)
+    const allowed = modelItems.filter((m) => !v || m.think)
+    if (!allowed.some((m) => m.id === model)) {
+      const fallback = allowed.find((m) => m.id === defaultModelRef.current) || allowed[0]
+      setModel(fallback ? fallback.id : '')
+    }
+  }
 
   useEffect(() => {
     api
@@ -64,7 +80,8 @@ export default function PracticePage() {
     api
       .models()
       .then((r) => {
-        setModels((r.items || []).map((m) => ({ value: m.id, label: m.name })))
+        setModelItems(r.items || [])
+        defaultModelRef.current = r.default || ''
         if (r.default) setModel(r.default)
       })
       .catch(() => {})
@@ -82,7 +99,8 @@ export default function PracticePage() {
     revealRef.current = reveal
     voiceRef.current = voice
     modelRef.current = model
-  }, [session, reveal, voice, model])
+    thinkingRef.current = thinking
+  }, [session, reveal, voice, model, thinking])
 
   const start = async () => {
     setLoading(true)
@@ -109,7 +127,7 @@ export default function PracticePage() {
     setMessages((m) => [...m, { role: 'sales', content }])
     setLoading(true)
     try {
-      const r = await api.sendMessage(session.id, content, reveal, model)
+      const r = await api.sendMessage(session.id, content, reveal, model, thinking)
       setMessages((m) => [
         ...m,
         { role: 'customer', content: r.reply, strategy: r.strategy, blocked: r.blocked },
@@ -233,6 +251,7 @@ export default function PracticePage() {
           voice: voiceRef.current,
           reveal: revealRef.current,
           model: modelRef.current,
+          thinking: thinkingRef.current,
         }),
       )
       recorder.ondataavailable = (e) => {
@@ -269,10 +288,12 @@ export default function PracticePage() {
           <Select
             value={model}
             onChange={setModel}
-            options={models}
+            options={modelOptions}
             style={{ width: 180 }}
             placeholder="默认主力"
           />
+          <span>思考：</span>
+          <Switch checked={thinking} onChange={onToggleThinking} />
           <span>音色：</span>
           <Select
             value={voice}

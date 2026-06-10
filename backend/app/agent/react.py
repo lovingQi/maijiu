@@ -22,7 +22,11 @@ from app.safety.filter import get_content_safety
 
 
 def answer_question(
-    db: Session, question: str, top_k: int | None = None, model: str | None = None
+    db: Session,
+    question: str,
+    top_k: int | None = None,
+    model: str | None = None,
+    thinking: bool = False,
 ) -> dict:
     from app.cache import semantic_cache
 
@@ -46,11 +50,11 @@ def answer_question(
     result: dict | None = None
     if not gw.is_placeholder:
         try:
-            result = _answer_with_langgraph(db, question, top_k, safety, model)
+            result = _answer_with_langgraph(db, question, top_k, safety, model, thinking)
         except Exception as e:  # noqa: BLE001 - 智能体异常时降级确定性 ReAct
             logger.warning(f"LangGraph 智能体失败，降级确定性 ReAct：{e}")
     if result is None:
-        result = _answer_deterministic(db, question, top_k, safety, model)
+        result = _answer_deterministic(db, question, top_k, safety, model, thinking)
 
     _trace_qa(question, result)
     if result.get("grounded") and not result.get("blocked"):
@@ -76,11 +80,11 @@ def _trace_qa(question: str, result: dict) -> None:
         pass
 
 
-def _answer_with_langgraph(db: Session, question: str, top_k, safety, model=None) -> dict:
+def _answer_with_langgraph(db: Session, question: str, top_k, safety, model=None, thinking=False) -> dict:
     from app.agent.graph import run_qa_agent
 
     trace = [{"step": "think", "thought": "调用 LangGraph ReAct 智能体（工具：检索/记忆/状态）"}]
-    out = run_qa_agent(db, question, top_k, model)
+    out = run_qa_agent(db, question, top_k, model, thinking)
     results = out.get("sources", [])
     trace.append({"step": "act", "tool": "retrieve", "observed": len(results)})
 
@@ -103,7 +107,7 @@ def _answer_with_langgraph(db: Session, question: str, top_k, safety, model=None
     return {"answer": answer, "grounded": True, "blocked": False, "sources": sources, "trace": trace}
 
 
-def _answer_deterministic(db: Session, question: str, top_k, safety, model=None) -> dict:
+def _answer_deterministic(db: Session, question: str, top_k, safety, model=None, thinking=False) -> dict:
     trace = [{"step": "think", "thought": "问答类问题，需检索知识库获取依据（确定性兜底）"}]
     results = retrieval_tool(db, question, top_k)
     trace.append({"step": "act", "tool": "retrieval", "observed": len(results)})
@@ -127,7 +131,12 @@ def _answer_deterministic(db: Session, question: str, top_k, safety, model=None)
             ChatMessage(role="system", content=build_grounded_system_prompt(contexts)),
             ChatMessage(role="user", content=question),
         ]
-        answer = gw.chat(messages, app="qa", temperature=0.3, max_tokens=600, model=model).content
+        from app.core.config import get_settings
+
+        max_tokens = get_settings().llm_think_max_tokens if thinking else 600
+        answer = gw.chat(
+            messages, app="qa", temperature=0.3, max_tokens=max_tokens, model=model, thinking=thinking
+        ).content
 
     answer = safety.check_output(answer).filtered_text
     trace.append({"step": "answer", "grounded": True})

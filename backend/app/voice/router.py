@@ -41,13 +41,16 @@ def voices():
 
 
 async def _stream_turn(
-    ws: WebSocket, session_id, text: str, voice, reveal: bool, t_release: float, model=None
+    ws: WebSocket, session_id, text: str, voice, reveal: bool, t_release: float,
+    model=None, thinking: bool = False,
 ) -> None:
     """跑一轮对练并以句级流式 TTS 返回，记录端到端首音延迟。"""
     import asyncio
 
     try:
-        result = await asyncio.to_thread(service.practice_turn, session_id, text, reveal, model)
+        result = await asyncio.to_thread(
+            service.practice_turn, session_id, text, reveal, model, thinking
+        )
     except PracticeError as e:
         await ws.send_json({"type": "error", "message": str(e)})
         return
@@ -154,6 +157,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                     "reveal": bool(data.get("reveal", False)),
                     "format": data.get("format", "webm"),
                     "model": data.get("model"),
+                    "thinking": bool(data.get("thinking", False)),
                 }
                 audio_buf = bytearray()
                 continue
@@ -185,7 +189,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                 await ws.send_json({"type": "asr", "text": text})
                 await _stream_turn(
                     ws, ctx["session_id"], text, ctx["voice"], ctx["reveal"], t_release,
-                    ctx.get("model"),
+                    ctx.get("model"), bool(ctx.get("thinking", False)),
                 )
                 continue
 
@@ -210,6 +214,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                 await _stream_turn(
                     ws, data.get("session_id"), text, data.get("voice"),
                     bool(data.get("reveal", False)), t_release, data.get("model"),
+                    bool(data.get("thinking", False)),
                 )
                 continue
 
@@ -222,6 +227,7 @@ async def voice_ws(ws: WebSocket, token: str | None = Query(default=None)):
                 await _stream_turn(
                     ws, data.get("session_id"), text, data.get("voice"),
                     bool(data.get("reveal", False)), t_release, data.get("model"),
+                    bool(data.get("thinking", False)),
                 )
                 continue
 

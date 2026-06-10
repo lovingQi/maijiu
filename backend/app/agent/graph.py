@@ -22,7 +22,9 @@ from app.agent.tools import (
 from app.model_gateway.langchain_adapter import (
     GatewayChatModel,
     reset_selected_model,
+    reset_thinking,
     set_selected_model,
+    set_thinking,
 )
 
 _SYSTEM_PROMPT = (
@@ -39,12 +41,17 @@ def get_qa_agent() -> Any:
 
 
 def run_qa_agent(
-    db: Session, question: str, top_k: int | None = None, model: str | None = None
+    db: Session,
+    question: str,
+    top_k: int | None = None,
+    model: str | None = None,
+    thinking: bool = False,
 ) -> dict:
     """运行 LangGraph 智能体，返回 {answer, sources}。model 指定本次模型（None=默认主力）。"""
     agent = get_qa_agent()
     token = set_agent_context(db=db, top_k=top_k)
     model_token = set_selected_model(model)
+    thinking_token = set_thinking(thinking)
     try:
         state = agent.invoke(
             {
@@ -63,6 +70,7 @@ def run_qa_agent(
                 break
         sources = list(collected_sources())
     finally:
+        reset_thinking(thinking_token)
         reset_selected_model(model_token)
         reset_agent_context(token)
     return {"answer": answer, "sources": sources}

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     chunk_max_chars: int = 600  # 切片最大字符数
     chunk_overlap_chars: int = 80  # 切片重叠字符数
 
+    # 开启"思考"时的输出 token 上限（关思考时各应用用各自默认值）
+    llm_think_max_tokens: int = 2000
+
     # 评分：LLM 通道权重（0=纯规则，1=纯LLM；规则分作为客观锚，默认偏规则）
     scoring_llm_weight: float = 0.4
 

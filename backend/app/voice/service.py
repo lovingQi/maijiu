@@ -76,7 +76,13 @@ def start_session(scene_key: str | None, user_id: str | None = None, seed: int |
 
 
 def practice_turn(
-    session_id: int, text: str, reveal: bool = False, model: str | None = None
+    session_id: int,
+    text: str,
+    reveal: bool = False,
+    model: str | None = None,
+    thinking: bool = False,
 ) -> dict:
     with SessionLocal() as db:
-        return practice_service.handle_turn(db, session_id, text, reveal=reveal, model=model)
+        return practice_service.handle_turn(
+            db, session_id, text, reveal=reveal, model=model, thinking=thinking
+        )

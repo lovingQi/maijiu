@@ -49,6 +49,7 @@ def generate_customer_reply(
     history: list[dict],
     sales_utterance: str,
     model: str | None = None,
+    thinking: bool = False,
 ) -> str:
     gw = get_model_gateway()
     if gw.is_placeholder:
@@ -70,6 +71,11 @@ def generate_customer_reply(
         messages.append(ChatMessage(role=role, content=turn.get("content", "")))
     messages.append(ChatMessage(role="user", content=sales_utterance))
 
-    result = gw.chat(messages, app="practice", temperature=0.8, max_tokens=300, model=model)
+    from app.core.config import get_settings
+
+    max_tokens = get_settings().llm_think_max_tokens if thinking else 300
+    result = gw.chat(
+        messages, app="practice", temperature=0.8, max_tokens=max_tokens, model=model, thinking=thinking
+    )
     _, cleaned = validate_in_character(result.content)
     return cleaned

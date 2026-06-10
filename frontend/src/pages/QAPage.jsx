@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, Input, Button, List, Typography, Tag, message, Empty, Switch, Space, Select } from 'antd'
 import { api } from '../api.js'
 
@@ -10,14 +10,30 @@ export default function QAPage() {
   const [trace, setTrace] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
-  const [models, setModels] = useState([])
+  const [modelItems, setModelItems] = useState([])
   const [model, setModel] = useState('')
+  const [thinking, setThinking] = useState(false)
+  const defaultModelRef = useRef('')
+
+  const modelOptions = modelItems
+    .filter((m) => !thinking || m.think)
+    .map((m) => ({ value: m.id, label: m.name }))
+
+  const onToggleThinking = (v) => {
+    setThinking(v)
+    const allowed = modelItems.filter((m) => !v || m.think)
+    if (!allowed.some((m) => m.id === model)) {
+      const fallback = allowed.find((m) => m.id === defaultModelRef.current) || allowed[0]
+      setModel(fallback ? fallback.id : '')
+    }
+  }
 
   useEffect(() => {
     api
       .models()
       .then((r) => {
-        setModels((r.items || []).map((m) => ({ value: m.id, label: m.name })))
+        setModelItems(r.items || [])
+        defaultModelRef.current = r.default || ''
         if (r.default) setModel(r.default)
       })
       .catch(() => {})
@@ -28,7 +44,7 @@ export default function QAPage() {
     if (!q) return
     setLoading(true)
     try {
-      const r = await api.ask(q, trace, model)
+      const r = await api.ask(q, trace, model, thinking)
       setResult(r)
     } catch (e) {
       message.error('提问失败：' + e.message)
@@ -54,10 +70,12 @@ export default function QAPage() {
           <Select
             value={model}
             onChange={setModel}
-            options={models}
+            options={modelOptions}
             style={{ width: 180 }}
             placeholder="默认主力"
           />
+          <span>思考：</span>
+          <Switch checked={thinking} onChange={onToggleThinking} />
           <span>显示推理轨迹：</span>
           <Switch checked={trace} onChange={setTrace} />
         </Space>

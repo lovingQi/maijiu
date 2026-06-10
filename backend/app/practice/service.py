@@ -125,7 +125,12 @@ def _personality_dynamics(personality_key: str) -> dict:
 
 
 def handle_turn(
-    db: Session, session_id: int, utterance: str, reveal: bool = False, model: str | None = None
+    db: Session,
+    session_id: int,
+    utterance: str,
+    reveal: bool = False,
+    model: str | None = None,
+    thinking: bool = False,
 ) -> dict:
     session = db.get(PracticeSession, session_id)
     if session is None:
@@ -190,7 +195,8 @@ def handle_turn(
     # 生成客户回复 + 输出审核
     history_with_sales = history + [{"role": "sales", "content": utterance}]
     raw_reply = customer.generate_customer_reply(
-        session.persona, state, strategy, window(history_with_sales), utterance, model=model
+        session.persona, state, strategy, window(history_with_sales), utterance,
+        model=model, thinking=thinking,
     )
     out_check = safety.check_output(raw_reply)
     reply = out_check.filtered_text

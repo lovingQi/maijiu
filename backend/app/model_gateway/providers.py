@@ -28,6 +28,7 @@ class LLMProvider(ABC):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        enable_thinking: bool | None = None,
     ) -> ChatResult: ...
 
 
@@ -51,6 +52,7 @@ class HTTPLLMProvider(LLMProvider):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        enable_thinking: bool | None = None,
     ) -> ChatResult:
         payload: dict = {
             "model": self._model,
@@ -58,6 +60,8 @@ class HTTPLLMProvider(LLMProvider):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if enable_thinking is not None:
+            payload["enable_thinking"] = enable_thinking
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
@@ -107,6 +111,7 @@ class EchoLLMProvider(LLMProvider):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        enable_thinking: bool | None = None,
     ) -> ChatResult:
         last_user = next(
             (m.content for m in reversed(messages) if m.role == "user"), ""

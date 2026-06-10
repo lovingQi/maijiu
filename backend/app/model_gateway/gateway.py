@@ -50,6 +50,7 @@ class ModelGateway:
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
         model: str | None = None,
+        thinking: bool | None = None,
     ) -> ChatResult:
         import time
 
@@ -66,7 +67,11 @@ class ModelGateway:
             try:
                 t0 = time.perf_counter()
                 result = provider.chat(
-                    messages, temperature=temperature, max_tokens=max_tokens, tools=tools
+                    messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    tools=tools,
+                    enable_thinking=thinking,
                 )
                 self._record(app, result, t0, user_id)
                 return result
@@ -147,13 +152,14 @@ def _build_catalog() -> tuple[dict[str, LLMProvider], list[dict]]:
         entry = entry.strip()
         if not entry:
             continue
-        mid, _, name = entry.partition("|")
-        mid = mid.strip()
-        name = name.strip() or mid
+        parts = [p.strip() for p in entry.split("|")]
+        mid = parts[0] if parts else ""
+        name = (parts[1] if len(parts) > 1 and parts[1] else mid)
+        think = len(parts) > 2 and parts[2].lower() == "think"
         if not mid or mid in catalog:
             continue
         catalog[mid] = HTTPLLMProvider(mid, key, url, mid)
-        items.append({"id": mid, "name": name})
+        items.append({"id": mid, "name": name, "think": think})
     return catalog, items
 
 
