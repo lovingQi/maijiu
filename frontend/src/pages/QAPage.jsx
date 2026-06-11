@@ -17,7 +17,10 @@ export default function QAPage() {
 
   const modelOptions = modelItems
     .filter((m) => !thinking || m.think)
-    .map((m) => ({ value: m.id, label: m.name }))
+    .map((m) => ({
+      value: m.id,
+      label: m.id === defaultModelRef.current ? `${m.name}（默认）` : m.name,
+    }))
 
   const onToggleThinking = (v) => {
     setThinking(v)

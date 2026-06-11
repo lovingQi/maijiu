@@ -54,12 +54,14 @@ class ModelGateway:
     ) -> ChatResult:
         import time
 
-        # 显式选定且在白名单（菜单）内：选定优先，失败仍按主力->备用降级
+        # 有效模型：显式选定优先，未指定则回退默认主力。
+        # 若有效模型在白名单（菜单）内，则该 provider 优先、失败仍按主力->备用降级。
+        effective = model or self._default_model
         providers = self._providers
-        if model and model in self._catalog:
-            selected = self._catalog[model]
+        if effective and effective in self._catalog:
+            selected = self._catalog[effective]
             providers = [selected] + [
-                p for p in self._providers if getattr(p, "_model", None) != model
+                p for p in self._providers if getattr(p, "_model", None) != effective
             ]
 
         last_error: Exception | None = None

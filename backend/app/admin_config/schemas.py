@@ -27,3 +27,18 @@ class TestRequest(BaseModel):
 class TestResult(BaseModel):
     ok: bool
     detail: str = ""
+
+
+class CatalogModel(BaseModel):
+    id: str
+    think: bool = False
+
+
+class CatalogRead(BaseModel):
+    items: list[CatalogModel]
+    default: str = ""
+
+
+class CatalogUpdate(BaseModel):
+    items: list[CatalogModel]
+    default: str | None = None

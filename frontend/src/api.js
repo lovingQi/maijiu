@@ -137,4 +137,8 @@ export const api = {
   getKeys: () => request('/admin/keys'),
   saveKeys: (items) => request('/admin/keys', { method: 'PUT', body: JSON.stringify({ items }) }),
   testKey: (item) => request('/admin/keys/test', { method: 'POST', body: JSON.stringify(item) }),
+  // 模型菜单管理（仅 admin）
+  getCatalog: () => request('/admin/catalog'),
+  saveCatalog: (items, def_) =>
+    request('/admin/catalog', { method: 'PUT', body: JSON.stringify({ items, default: def_ }) }),
 }

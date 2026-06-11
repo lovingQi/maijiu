@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Input, Button, Space, Collapse, Tag, Typography, message, Divider } from 'antd'
+import { Card, Input, Button, Space, Collapse, Tag, Typography, message, Divider, Switch } from 'antd'
 import { ThunderboltOutlined } from '@ant-design/icons'
 import { api } from '../api.js'
 
@@ -24,12 +24,17 @@ export default function KeyAdminPage() {
   const [sharedKey, setSharedKey] = useState('')
   const [testing, setTesting] = useState({})
   const [results, setResults] = useState({})
+  const [catalog, setCatalog] = useState([])
+  const [catalogDefault, setCatalogDefault] = useState('')
+  const [catSaving, setCatSaving] = useState(false)
 
   const load = async () => {
     setLoading(true)
     try {
-      const r = await api.getKeys()
+      const [r, c] = await Promise.all([api.getKeys(), api.getCatalog()])
       setItems(r.items || [])
+      setCatalog(c.items || [])
+      setCatalogDefault(c.default || '')
     } catch (e) {
       message.error('加载失败：' + e.message)
     } finally {
@@ -83,6 +88,80 @@ export default function KeyAdminPage() {
     }
   }
 
+  const updateCatalogRow = (idx, patch) =>
+    setCatalog((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)))
+
+  const addCatalogRow = () => setCatalog((prev) => [...prev, { id: '', think: false }])
+
+  const removeCatalogRow = (idx) => setCatalog((prev) => prev.filter((_, i) => i !== idx))
+
+  const saveCatalog = async () => {
+    const seen = new Set()
+    const clean = []
+    for (const row of catalog) {
+      const id = (row.id || '').trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      clean.push({ id, think: !!row.think })
+    }
+    setCatSaving(true)
+    try {
+      await api.saveCatalog(clean, catalogDefault || null)
+      await load()
+      message.success('模型菜单已保存并生效')
+    } catch (e) {
+      message.error('保存失败：' + e.message)
+    } finally {
+      setCatSaving(false)
+    }
+  }
+
+  const renderCatalog = () => (
+    <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, padding: 12 }}>
+      <div style={{ marginBottom: 8 }}>
+        <Text strong>可选模型清单</Text>{' '}
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          仅填模型 ID（共用上方 Key / Base URL）；保存后在陪练/问答的模型下拉中可选。
+        </Text>
+      </div>
+      <Space direction="vertical" style={{ width: '100%' }} size="small">
+        {catalog.length === 0 && <Text type="secondary">暂无模型，点击下方“添加模型”。</Text>}
+        {catalog.map((row, idx) => (
+          <Space key={idx} wrap>
+            <Input
+              placeholder="模型 ID，如 deepseek-ai/DeepSeek-V4-Pro"
+              value={row.id}
+              onChange={(e) => updateCatalogRow(idx, { id: e.target.value })}
+              style={{ width: 320 }}
+            />
+            <span>思考</span>
+            <Switch checked={!!row.think} onChange={(v) => updateCatalogRow(idx, { think: v })} />
+            {catalogDefault && catalogDefault === (row.id || '').trim() ? (
+              <Tag color="blue">默认主力</Tag>
+            ) : (
+              <Button
+                size="small"
+                disabled={!(row.id || '').trim()}
+                onClick={() => setCatalogDefault((row.id || '').trim())}
+              >
+                设为默认
+              </Button>
+            )}
+            <Button size="small" danger onClick={() => removeCatalogRow(idx)}>
+              删除
+            </Button>
+          </Space>
+        ))}
+      </Space>
+      <Space style={{ marginTop: 12 }}>
+        <Button onClick={addCatalogRow}>+ 添加模型</Button>
+        <Button type="primary" loading={catSaving} onClick={saveCatalog}>
+          保存模型菜单
+        </Button>
+      </Space>
+    </div>
+  )
+
   return (
     <Card
       title="密钥管理"
@@ -127,7 +206,8 @@ export default function KeyAdminPage() {
                   items={[
                     {
                       key: 'adv',
-                      label: '高级（Base URL / 模型）',
+                      label:
+                        it.service === 'llm_catalog' ? '高级（Base URL）' : '高级（Base URL / 模型）',
                       children: (
                         <Space direction="vertical" style={{ width: '100%' }}>
                           <Input
@@ -135,16 +215,19 @@ export default function KeyAdminPage() {
                             value={it.base_url}
                             onChange={(e) => updateField(it.service, 'base_url', e.target.value)}
                           />
-                          <Input
-                            addonBefore={meta.modelLabel || '模型'}
-                            value={it.model}
-                            onChange={(e) => updateField(it.service, 'model', e.target.value)}
-                          />
+                          {it.service !== 'llm_catalog' && (
+                            <Input
+                              addonBefore={meta.modelLabel || '模型'}
+                              value={it.model}
+                              onChange={(e) => updateField(it.service, 'model', e.target.value)}
+                            />
+                          )}
                         </Space>
                       ),
                     },
                   ]}
                 />
+                {it.service === 'llm_catalog' && renderCatalog()}
                 <Space>
                   <Button
                     size="small"

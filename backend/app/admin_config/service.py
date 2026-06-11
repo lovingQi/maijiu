@@ -11,8 +11,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from dotenv import set_key
-
 from app.core import config as _config
 from app.core.config import get_settings
 from app.core.logging import logger
@@ -47,6 +45,31 @@ def _env_path() -> Path:
     return Path(_config.__file__).resolve().parents[3] / ".env"
 
 
+def _set_env_vars(path: str, updates: dict[str, str]) -> None:
+    """原地更新 .env 中的变量（已存在则替换，否则追加），不使用临时文件 + rename。
+
+    适配单文件 bind-mount（容器内 /.env）场景：os.replace 重命名到挂载点会报
+    EBUSY，故直接覆盖写回原文件以保留挂载 inode。值不加引号（与原 quote_mode=never 一致）。
+    """
+    if not updates:
+        return
+    p = Path(path)
+    lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+    remaining = dict(updates)
+    out: list[str] = []
+    for line in lines:
+        stripped = line.lstrip()
+        if stripped and not stripped.startswith("#") and "=" in line:
+            key = line.split("=", 1)[0].strip()
+            if key in remaining:
+                out.append(f"{key}={remaining.pop(key)}")
+                continue
+        out.append(line)
+    for key, val in remaining.items():
+        out.append(f"{key}={val}")
+    p.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
 def _first_model(model_field: str) -> str:
     """兼容 catalog 列表 'id|name|think,...'，取第一个模型 id。"""
     first = (model_field or "").split(",")[0].strip()
@@ -73,16 +96,66 @@ def write_keys(items: list[dict]) -> None:
     path = str(_env_path())
     applied: dict[str, str] = {}
     for it in items:
-        g = _BY_SERVICE.get(it.get("service"))
+        svc = it.get("service")
+        g = _BY_SERVICE.get(svc)
         if not g:
             continue
         for field, env in (("key", g["key"]), ("base_url", g["url"]), ("model", g["model"])):
+            # 模型菜单（LLM_CATALOG）改由 /admin/catalog 专管，避免与本接口双写互相覆盖
+            if svc == "llm_catalog" and field == "model":
+                continue
             if it.get(field) is not None:
-                val = str(it[field])
-                set_key(path, env, val, quote_mode="never")
-                applied[env] = val
+                applied[env] = str(it[field])
+    _set_env_vars(path, applied)
     reload_ai_config(applied)
     logger.info("已更新在线密钥配置：%s", ",".join(sorted(applied.keys())) or "(空)")
+
+
+def read_catalog() -> dict:
+    """读取可选模型菜单：返回 {items: [{id, think}], default}。
+
+    仅解析 LLM_CATALOG 共享菜单串；官方 DeepSeek 等独立项不在此管理。
+    default 取当前主力模型 LLM_PRIMARY_MODEL。
+    """
+    raw = os.getenv("LLM_CATALOG", "")
+    items: list[dict] = []
+    seen: set[str] = set()
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        parts = [p.strip() for p in entry.split("|")]
+        mid = parts[0] if parts else ""
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        think = len(parts) > 2 and parts[2].lower() == "think"
+        items.append({"id": mid, "think": think})
+    return {"items": items, "default": os.getenv("LLM_PRIMARY_MODEL", "")}
+
+
+def write_catalog(items: list[dict], default: str | None = None) -> None:
+    """写回模型菜单（LLM_CATALOG）并即时生效；可选同步默认主力（LLM_PRIMARY_MODEL）。
+
+    - 条目格式：think 模型拼 'id||think'，非 think 拼 'id'（显示名留空，下拉直接显示 id）。
+    - default 非空时写回 LLM_PRIMARY_MODEL（网关对 model=None 的调用会回退到该默认模型）。
+    """
+    path = str(_env_path())
+    entries: list[str] = []
+    seen: set[str] = set()
+    for it in items:
+        mid = str(it.get("id") or "").strip()
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        entries.append(f"{mid}||think" if it.get("think") else mid)
+    catalog_str = ",".join(entries)
+    applied: dict[str, str] = {"LLM_CATALOG": catalog_str}
+    if default is not None and str(default).strip():
+        applied["LLM_PRIMARY_MODEL"] = str(default).strip()
+    _set_env_vars(path, applied)
+    reload_ai_config(applied)
+    logger.info("已更新模型菜单 LLM_CATALOG（%d 项）默认=%s", len(entries), applied.get("LLM_PRIMARY_MODEL", "未改"))
 
 
 def reload_ai_config(applied: dict[str, str]) -> None:

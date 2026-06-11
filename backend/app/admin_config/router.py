@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends
 
 from app.admin_config import service
 from app.admin_config.schemas import (
+    CatalogRead,
+    CatalogUpdate,
     KeyItem,
     KeysRead,
     KeysUpdate,
@@ -33,3 +35,14 @@ def test_key(payload: TestRequest):
         payload.service, payload.key, payload.base_url, payload.model
     )
     return TestResult(ok=ok, detail=detail)
+
+
+@router.get("/catalog", response_model=CatalogRead, dependencies=[Depends(_admin)])
+def get_catalog():
+    return CatalogRead(**service.read_catalog())
+
+
+@router.put("/catalog", response_model=CatalogRead, dependencies=[Depends(_admin)])
+def put_catalog(payload: CatalogUpdate):
+    service.write_catalog([it.model_dump() for it in payload.items], payload.default)
+    return CatalogRead(**service.read_catalog())

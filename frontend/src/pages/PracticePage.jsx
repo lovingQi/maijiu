@@ -99,7 +99,10 @@ export default function PracticePage() {
 
   const modelOptions = modelItems
     .filter((m) => !thinking || m.think)
-    .map((m) => ({ value: m.id, label: m.name }))
+    .map((m) => ({
+      value: m.id,
+      label: m.id === defaultModelRef.current ? `${m.name}（默认）` : m.name,
+    }))
 
   const persistPrefs = (next) => localStorage.setItem(PREFS_KEY, JSON.stringify(next))
 
