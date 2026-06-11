@@ -6,6 +6,7 @@ WebSocket 场景下自管 DB 会话；流式合成实现首音前置。
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 from collections.abc import AsyncIterator
@@ -17,6 +18,8 @@ from app.voice.tts import get_tts_provider
 from app.voice.voices import DEFAULT_VOICE, VOICES, pick_voice
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;\n])")
+# 括号内的神态/动作/心理描写（中英文括号）；仅用于朗读剥离，不影响展示文本
+_STAGE_DIR = re.compile(r"[（(][^）)]*[）)]")
 
 
 def voice_status() -> dict:
@@ -41,9 +44,9 @@ def transcribe_bytes(audio: bytes, audio_format: str = "webm") -> str:
     return get_asr_provider().transcribe(audio, audio_format)
 
 
-def synthesize_b64(text: str, voice: str | None = None) -> str | None:
+def synthesize_b64(text: str, voice: str | None = None, style: dict | None = None) -> str | None:
     """文字 -> 音频(base64)。占位/失败返回 None（降级为纯文字）。"""
-    audio = get_tts_provider().synthesize(text, voice)
+    audio = get_tts_provider().synthesize(text, voice, style)
     return base64.b64encode(audio).decode("ascii") if audio else None
 
 
@@ -53,14 +56,26 @@ def split_sentences(text: str) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
-async def stream_tts_b64(text: str, voice: str | None = None) -> AsyncIterator[str]:
-    """按句流式合成，逐块产出 base64 音频；占位/失败时不产出任何块（降级文字）。"""
+def strip_stage_directions(text: str) -> str:
+    """去掉中英文括号内的神态/动作/心理描写（仅用于朗读，不影响展示文本）。"""
+    cleaned = _STAGE_DIR.sub("", text or "")
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+async def stream_tts_b64(
+    text: str, voice: str | None = None, style: dict | None = None
+) -> AsyncIterator[str]:
+    """剥离括号后按句整段合成，逐句产出 base64(MP3)；占位/失败时不产出（降级文字）。
+
+    每条 yield = 一段可独立播放的整句 MP3，前端按到达顺序排队边到边播放（首句即出声）。
+    """
     tts = get_tts_provider()
-    sentences = split_sentences(text) or ([text] if text.strip() else [])
+    clean = strip_stage_directions(text)
+    sentences = split_sentences(clean) or ([clean] if clean.strip() else [])
     for sentence in sentences:
-        async for chunk in tts.synthesize_stream(sentence, voice):
-            if chunk:
-                yield base64.b64encode(chunk).decode("ascii")
+        audio = await asyncio.to_thread(tts.synthesize, sentence, voice, style)
+        if audio:
+            yield base64.b64encode(audio).decode("ascii")
 
 
 def start_session(scene_key: str | None, user_id: str | None = None, seed: int | None = None) -> dict:
@@ -85,6 +100,18 @@ def voice_for_session(session_id: int, voice: str | None) -> str | None:
     if not persona:
         return None
     return pick_voice(persona.get("gender"), persona.get("language"))
+
+
+def build_tts_style(session_id: int, strategy: str | None) -> dict:
+    """按会话当前情绪 + 当轮策略 + 语言生成 TTS 语气参数（instruct/speed/gain）。"""
+    from app.voice.emotion import tts_style
+
+    with SessionLocal() as db:
+        s = practice_service.get_session(db, session_id)
+        state = (s.hidden_state if s else {}) or {}
+        persona = (s.persona if s else {}) or {}
+    emotion = int(state.get("emotion", 50))
+    return tts_style(emotion, strategy, persona.get("language", "zh"))
 
 
 def practice_turn(

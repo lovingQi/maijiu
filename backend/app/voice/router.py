@@ -62,10 +62,11 @@ async def _stream_turn(
     await ws.send_json({"type": "reply_text", **result})
 
     actual_voice = service.voice_for_session(session_id, voice)
+    style = service.build_tts_style(session_id, result.get("strategy"))
     first_audio_ms: int | None = None
     sent_any = False
     try:
-        async for b64 in service.stream_tts_b64(reply, actual_voice):
+        async for b64 in service.stream_tts_b64(reply, actual_voice, style):
             if first_audio_ms is None:
                 first_audio_ms = int((time.perf_counter() - t_release) * 1000)
             sent_any = True

@@ -84,7 +84,9 @@ export default function PracticePage() {
   const wsRef = useRef(null)
   const recorderRef = useRef(null)
   const revealRef = useRef(true)
-  const audioChunksRef = useRef([])
+  const audioQueueRef = useRef([])
+  const audioPlayingRef = useRef(false)
+  const currentAudioRef = useRef(null)
   const voiceRef = useRef(null)
   const modelRef = useRef(null)
   const thinkingRef = useRef(false)
@@ -386,15 +388,40 @@ export default function PracticePage() {
     }
   }
 
-  const playAudioChunks = (chunks) => {
-    if (!chunks || chunks.length === 0) return
+  const stopAudio = () => {
+    audioQueueRef.current = []
+    audioPlayingRef.current = false
+    const cur = currentAudioRef.current
+    if (cur) {
+      try {
+        cur.pause()
+      } catch (e) {
+        /* ignore */
+      }
+      currentAudioRef.current = null
+    }
+  }
+
+  // 边到边播放：每段为一句完整 MP3，按到达顺序排队，首句一到即出声
+  const playNextClip = () => {
+    if (audioPlayingRef.current) return
+    const next = audioQueueRef.current.shift()
+    if (next == null) return
+    const advance = () => {
+      audioPlayingRef.current = false
+      currentAudioRef.current = null
+      playNextClip()
+    }
     try {
-      const parts = chunks.map((b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))
-      const blob = new Blob(parts, { type: 'audio/mpeg' })
-      const audio = new Audio(URL.createObjectURL(blob))
-      audio.play().catch(() => {})
+      const bytes = Uint8Array.from(atob(next), (c) => c.charCodeAt(0))
+      const audio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })))
+      currentAudioRef.current = audio
+      audioPlayingRef.current = true
+      audio.onended = advance
+      audio.onerror = advance
+      audio.play().catch(advance)
     } catch (e) {
-      /* ignore */
+      advance()
     }
   }
 
@@ -417,7 +444,7 @@ export default function PracticePage() {
         if (msg.type === 'asr') {
           patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content: msg.text }] }))
         } else if (msg.type === 'reply_text') {
-          audioChunksRef.current = []
+          stopAudio()
           patchConv(id, (c) => ({
             messages: [...c.messages, { role: 'customer', content: msg.reply, strategy: msg.strategy, blocked: msg.blocked }],
             lastState: msg.hidden_state || c.lastState,
@@ -426,10 +453,9 @@ export default function PracticePage() {
           }))
           if (msg.ended) setActiveSessions((prev) => prev.filter((s) => s.id !== id))
         } else if (msg.type === 'audio_chunk') {
-          audioChunksRef.current.push(msg.audio)
+          audioQueueRef.current.push(msg.audio)
+          playNextClip()
         } else if (msg.type === 'reply_done') {
-          playAudioChunks(audioChunksRef.current)
-          audioChunksRef.current = []
           if (msg.degraded_tts) message.info('语音合成不可用，已降级为文字')
         } else if (msg.type === 'degrade') {
           message.info((msg.message || '语音不可用') + '，已自动降级为文字')
