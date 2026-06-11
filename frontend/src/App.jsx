@@ -14,6 +14,8 @@ import {
   TeamOutlined,
   ReadOutlined,
   KeyOutlined,
+  RadarChartOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -27,6 +29,8 @@ import SensitiveWordPage from './pages/SensitiveWordPage.jsx'
 import UserAdminPage from './pages/UserAdminPage.jsx'
 import KeyAdminPage from './pages/KeyAdminPage.jsx'
 import HelpPage from './pages/HelpPage.jsx'
+import CapabilityPage from './pages/CapabilityPage.jsx'
+import TeamCapabilityPage from './pages/TeamCapabilityPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import { api, auth } from './api.js'
 
@@ -78,11 +82,13 @@ export default function App() {
     { key: '/practice', icon: <CommentOutlined />, label: <span ref={practiceRef}>销售陪练</span> },
     { key: '/qa', icon: <QuestionCircleOutlined />, label: <span ref={qaRef}>物料问答</span> },
     { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>我的对练记录</span> },
+    { key: '/capability', icon: <RadarChartOutlined />, label: '我的能力档案' },
     { key: '/help', icon: <ReadOutlined />, label: <span ref={helpRef}>帮助中心</span> },
   ]
   const manageChildren = [
     { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
     { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
+    { key: '/team-capability', icon: <TrophyOutlined />, label: '能力管理' },
     { key: '/audit', icon: <AuditOutlined />, label: '操作日志' },
     { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
     { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
@@ -178,7 +184,9 @@ export default function App() {
             <Route path="/practice" element={<PracticePage />} />
             <Route path="/qa" element={<QAPage />} />
             <Route path="/history" element={<HistoryPage />} />
+            <Route path="/capability" element={<CapabilityPage />} />
             <Route path="/help" element={<HelpPage />} />
+            {canManage && <Route path="/team-capability" element={<TeamCapabilityPage />} />}
             {canManage && <Route path="/knowledge" element={<KnowledgePage />} />}
             {canManage && <Route path="/score-config" element={<ScoreConfigPage />} />}
             {canManage && <Route path="/audit" element={<AuditLogPage />} />}

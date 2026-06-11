@@ -15,6 +15,7 @@ import {
   Tabs,
 } from 'antd'
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
+import { useSearchParams } from 'react-router-dom'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
 
@@ -95,6 +96,8 @@ export default function PracticePage() {
   const recordingSessionRef = useRef(null)
   const restoredRef = useRef(false)
   const sessPrefsRef = useRef(loadSessPrefs())
+  const [searchParams, setSearchParams] = useSearchParams()
+  const oneClickRef = useRef(false)
 
   const active = activeId != null ? convs[activeId] : null
   const ended = active ? active.ended : false
@@ -268,10 +271,14 @@ export default function PracticePage() {
     setHeuristic(!!p.heuristic)
   }, [activeId, modelItems])
 
-  const start = async () => {
+  const startWith = async (opts = {}) => {
     setLoading(true)
     try {
-      const s = await api.startSession({ scene_key: scene || null, language })
+      const s = await api.startSession({
+        scene_key: opts.scene_key ?? (scene || null),
+        personality_key: opts.personality_key ?? null,
+        language: opts.language ?? language,
+      })
       writeSessPref(s.id, { model, thinking, voice, reveal, heuristic })
       setConvs((prev) => ({
         ...prev,
@@ -287,6 +294,22 @@ export default function PracticePage() {
       setLoading(false)
     }
   }
+
+  const start = () => startWith({})
+
+  // 定向训练「一键开练」：带 scene+personality 进入即自动按指派开局
+  useEffect(() => {
+    if (oneClickRef.current) return
+    const sc = searchParams.get('scene')
+    const pe = searchParams.get('personality')
+    if (sc && pe) {
+      oneClickRef.current = true
+      const lang = searchParams.get('lang') || 'zh'
+      startWith({ scene_key: sc, personality_key: pe, language: lang })
+      setSearchParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   const openExisting = async (id) => {
     if (openIds.includes(id)) {

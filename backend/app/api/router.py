@@ -5,6 +5,7 @@ from app.admin_config.router import router as admin_config_router
 from app.agent.router import router as qa_router
 from app.api.routes import health
 from app.auth.router import router as auth_router
+from app.capability.router import router as capability_router
 from app.knowledge.router import router as knowledge_router
 from app.metering.router import router as metering_router
 from app.model_gateway.router import router as models_router
@@ -27,3 +28,4 @@ api_router.include_router(voice_router)
 api_router.include_router(safety_router)
 api_router.include_router(models_router)
 api_router.include_router(admin_config_router)
+api_router.include_router(capability_router)

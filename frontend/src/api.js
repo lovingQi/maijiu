@@ -141,4 +141,17 @@ export const api = {
   getCatalog: () => request('/admin/catalog'),
   saveCatalog: (items, def_) =>
     request('/admin/catalog', { method: 'PUT', body: JSON.stringify({ items, default: def_ }) }),
+  // 销售能力管理
+  getCapabilityProfile: () => request('/capability/profile'),
+  getCapabilityProfileOf: (username) => request(`/capability/profile/${encodeURIComponent(username)}`),
+  getTeamCapability: () => request('/capability/team'),
+  getCapabilitySales: () => request('/capability/sales'),
+  listAssignments: (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return request(`/capability/assignments${q ? '?' + q : ''}`)
+  },
+  createAssignment: (body) =>
+    request('/capability/assignments', { method: 'POST', body: JSON.stringify(body) }),
+  updateAssignment: (id, body) =>
+    request(`/capability/assignments/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 }

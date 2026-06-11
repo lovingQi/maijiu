@@ -1,5 +1,5 @@
 """陪练 API [S2 · Checklist #16 / R6 · D9]"""
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
@@ -8,6 +8,7 @@ from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
 from app.persona.catalog import SCENES
 from app.practice import service
+from app.scoring.tasks import evaluate_in_background
 from app.practice.schemas import (
     MessageRequest,
     MessageResponse,
@@ -51,7 +52,7 @@ def start_session(
 ):
     s = service.start_session(
         db, payload.scene_key, payload.user_id or user.username, payload.seed,
-        language=payload.language,
+        language=payload.language, personality_key=payload.personality_key,
     )
     return _to_session_read(s, service.seq_of(db, s))
 
@@ -134,11 +135,18 @@ def get_turns(
     response_model=SessionRead,
     dependencies=[Depends(get_current_user)],
 )
-def end_session(session_id: int, db: Session = Depends(get_db)):
+def end_session(
+    session_id: int,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     try:
         s = service.end_session(db, session_id)
     except service.PracticeError as e:
         raise HTTPException(status_code=409, detail=str(e))
+    # 会话结束后异步生成战报，保证能力档案数据完整（B2）
+    if str(getattr(s.status, "value", s.status)) == "ended":
+        background.add_task(evaluate_in_background, session_id, True)
     return _to_session_read(s, service.seq_of(db, s))
 
 
@@ -150,6 +158,7 @@ def end_session(session_id: int, db: Session = Depends(get_db)):
 def send_message(
     session_id: int,
     payload: MessageRequest,
+    background: BackgroundTasks,
     reveal: bool = Query(default=False, description="教学模式：回传隐藏状态"),
     db: Session = Depends(get_db),
 ):
@@ -160,4 +169,7 @@ def send_message(
         )
     except service.PracticeError as e:
         raise HTTPException(status_code=409, detail=str(e))
+    # 本轮自然结束（成交/未成交/到达上限）后异步生成战报（B2）
+    if result.get("ended"):
+        background.add_task(evaluate_in_background, session_id, True)
     return MessageResponse(**result)

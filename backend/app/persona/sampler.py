@@ -43,14 +43,20 @@ def _weighted_choice(rng: random.Random) -> PersonalityVariant:
 
 
 def sample_persona(
-    scene_key: str | None = None, seed: int | None = None, language: str = "zh"
+    scene_key: str | None = None,
+    seed: int | None = None,
+    language: str = "zh",
+    personality_key: str | None = None,
 ) -> PersonaInstance:
     rng = random.Random(seed)
     if scene_key and scene_key in SCENES:
         scene = SCENES[scene_key]
     else:
         scene = rng.choice(list(SCENES.values()))
-    personality = _weighted_choice(rng)
+    if personality_key and personality_key in PERSONALITIES:
+        personality = PERSONALITIES[personality_key]
+    else:
+        personality = _weighted_choice(rng)
     lang = "es" if language == "es" else "zh"
     gender = "male" if rng.random() < 0.6 else "female"
     if lang == "es":

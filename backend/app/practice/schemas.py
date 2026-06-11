@@ -9,6 +9,9 @@ class StartSessionRequest(BaseModel):
     user_id: str | None = None
     seed: int | None = Field(default=None, description="可选随机种子，便于复现")
     language: str = Field(default="zh", description="客户/培训交流语言：zh 中文 / es 西班牙语")
+    personality_key: str | None = Field(
+        default=None, description="指定客户性格 key（用于定向训练一键开练）；留空按权重随机"
+    )
 
 
 class SessionRead(BaseModel):

@@ -42,8 +42,11 @@ def start_session(
     user_id: str | None = None,
     seed: int | None = None,
     language: str = "zh",
+    personality_key: str | None = None,
 ) -> PracticeSession:
-    persona = sample_persona(scene_key, seed=seed, language=language)
+    persona = sample_persona(
+        scene_key, seed=seed, language=language, personality_key=personality_key
+    )
     state = HiddenState.from_dict(persona.initial_state)
     session = PracticeSession(
         user_id=user_id,

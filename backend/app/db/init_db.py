@@ -11,6 +11,7 @@ from app.db.session import engine
 
 # 导入模型以注册到 Base.metadata
 from app.auth import models as auth_models  # noqa: F401
+from app.capability import models as capability_models  # noqa: F401
 from app.knowledge import models  # noqa: F401
 from app.metering import models as metering_models  # noqa: F401
 from app.practice import models as practice_models  # noqa: F401
