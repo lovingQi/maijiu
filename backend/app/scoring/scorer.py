@@ -33,7 +33,11 @@ def _select_evidence(per_turn: list[dict], field: str, limit: int = 2) -> list[d
         elif float(val) > 0:
             scored.append((t, float(val)))
     scored.sort(key=lambda x: x[1], reverse=True)
-    return [{"turn_no": t["turn_no"], "snippet": (t["text"] or "")[:40]} for t, _ in scored[:limit]]
+    return [
+        {"turn_no": t["turn_no"], "round_no": (t["turn_no"] + 1) // 2,
+         "snippet": (t["text"] or "")[:40]}
+        for t, _ in scored[:limit]
+    ]
 
 
 def blend_score(rule_score: float, llm_score: float | None, llm_weight: float) -> float:

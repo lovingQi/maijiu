@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class EvidenceItem(BaseModel):
     turn_no: int
+    round_no: int | None = None
     snippet: str
 
 

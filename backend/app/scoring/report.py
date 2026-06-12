@@ -35,35 +35,40 @@ def build_attributions(per_turn: list[dict]) -> list[dict]:
     best = max(per_turn, key=lambda t: t["analysis"].value_provided)
     if best["analysis"].value_provided >= 0.3:
         attributions.append(
-            {"turn_no": best["turn_no"], "type": "highlight",
+            {"turn_no": best["turn_no"], "round_no": (best["turn_no"] + 1) // 2,
+             "type": "highlight",
              "desc": "有效传递了产品价值/卖点" + _quote(best)}
         )
 
     best_rapport = max(per_turn, key=lambda t: t["analysis"].rapport)
     if best_rapport["analysis"].rapport >= 0.3:
         attributions.append(
-            {"turn_no": best_rapport["turn_no"], "type": "highlight",
+            {"turn_no": best_rapport["turn_no"], "round_no": (best_rapport["turn_no"] + 1) // 2,
+             "type": "highlight",
              "desc": "共情到位，拉近与客户距离" + _quote(best_rapport)}
         )
 
     asked = next((t for t in per_turn if t["analysis"].asked_question), None)
     if asked is not None:
         attributions.append(
-            {"turn_no": asked["turn_no"], "type": "highlight",
+            {"turn_no": asked["turn_no"], "round_no": (asked["turn_no"] + 1) // 2,
+             "type": "highlight",
              "desc": "主动提问挖掘客户需求" + _quote(asked)}
         )
 
     worst = max(per_turn, key=lambda t: t["analysis"].pushy)
     if worst["analysis"].pushy >= 0.3:
         attributions.append(
-            {"turn_no": worst["turn_no"], "type": "mistake",
+            {"turn_no": worst["turn_no"], "round_no": (worst["turn_no"] + 1) // 2,
+             "type": "mistake",
              "desc": "施压/逼单过急，易引起客户反感" + _quote(worst)}
         )
 
     for t in per_turn:
         if t["analysis"].addressed_objection:
             attributions.append(
-                {"turn_no": t["turn_no"], "type": "objection",
+                {"turn_no": t["turn_no"], "round_no": (t["turn_no"] + 1) // 2,
+                 "type": "objection",
                  "desc": "化解了客户异议" + _quote(t)}
             )
     return attributions

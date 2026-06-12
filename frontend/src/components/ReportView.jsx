@@ -111,7 +111,7 @@ export default function ReportView({ report }) {
                 children: (
                   <span>
                     <Tag color={ATTR_TYPE[a.type]?.color}>{ATTR_TYPE[a.type]?.label || a.type}</Tag>
-                    第 {a.turn_no} 轮：{a.desc}
+                    第 {a.round_no ?? Math.ceil(a.turn_no / 2)} 轮：{a.desc}
                   </span>
                 ),
               }))}
