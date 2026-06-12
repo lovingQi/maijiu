@@ -1,13 +1,17 @@
 """鉴权服务 [R6 · D9]"""
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User, UserRole
 from app.auth.security import hash_password, verify_password
+from app.capability.models import TrainingAssignment
 from app.core.config import get_settings
 from app.core.logging import logger
+from app.knowledge.models import AuditLog
+from app.metering.models import UsageLog
+from app.practice.models import PracticeSession
 
 settings = get_settings()
 
@@ -82,6 +86,50 @@ def create_user(db: Session, username: str, password: str, role: UserRole) -> Us
     db.commit()
     db.refresh(user)
     return user
+
+
+def delete_user(db: Session, user: User, actor: str) -> None:
+    """彻底删除用户及其名下全部历史数据（单事务）。
+
+    practice_session 的子表 turn / score_result / war_report 由 PostgreSQL
+    外键 ON DELETE CASCADE 自动级联清理。
+    """
+    username = user.username
+    role_value = user.role.value if hasattr(user.role, "value") else str(user.role)
+    active_value = user.active
+    user_id = user.id
+
+    sessions_deleted = db.execute(
+        delete(PracticeSession).where(PracticeSession.user_id == username),
+        execution_options={"synchronize_session": False},
+    ).rowcount
+    assignments_deleted = db.execute(
+        delete(TrainingAssignment).where(TrainingAssignment.sales_username == username),
+        execution_options={"synchronize_session": False},
+    ).rowcount
+    usage_logs_deleted = db.execute(
+        delete(UsageLog).where(UsageLog.user_id == username),
+        execution_options={"synchronize_session": False},
+    ).rowcount
+
+    db.add(
+        AuditLog(
+            actor=actor,
+            action="delete",
+            target_type="app_user",
+            target_id=str(user_id),
+            before={
+                "username": username,
+                "role": role_value,
+                "active": active_value,
+                "sessions_deleted": sessions_deleted,
+                "assignments_deleted": assignments_deleted,
+                "usage_logs_deleted": usage_logs_deleted,
+            },
+        )
+    )
+    db.delete(user)
+    db.commit()
 
 
 def ensure_default_admin(db: Session) -> None:

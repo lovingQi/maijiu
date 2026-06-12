@@ -137,3 +137,23 @@ def update_active(
         ):
             raise HTTPException(status_code=400, detail="必须至少保留一个可用管理员")
     return service.set_active(db, target, payload.active)
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current: User = Depends(_admin),
+):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    # 自我保护：不可删除自己；不可删除最后一个可用 admin
+    if target.id == current.id:
+        raise HTTPException(status_code=400, detail="不能删除自己")
+    if (
+        target.role == UserRole.admin
+        and service.count_active_admins(db, exclude_id=target.id) == 0
+    ):
+        raise HTTPException(status_code=400, detail="必须至少保留一个可用管理员")
+    service.delete_user(db, target, current.username)

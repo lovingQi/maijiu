@@ -133,6 +133,7 @@ export const api = {
     request(`/auth/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }),
   setUserActive: (id, active) =>
     request(`/auth/users/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) }),
+  deleteUser: (id) => request(`/auth/users/${id}`, { method: 'DELETE' }),
   // 在线密钥管理（仅 admin）
   getKeys: () => request('/admin/keys'),
   saveKeys: (items) => request('/admin/keys', { method: 'PUT', body: JSON.stringify({ items }) }),

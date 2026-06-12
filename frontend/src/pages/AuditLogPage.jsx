@@ -63,7 +63,7 @@ export default function AuditLogPage() {
       title: '变更摘要',
       render: (_, row) => (
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {row.after?.title || row.before?.title || '-'}
+          {row.after?.title || row.before?.title || row.before?.username || '-'}
           {row.after?.status ? `（${row.after.status}）` : ''}
         </Text>
       ),

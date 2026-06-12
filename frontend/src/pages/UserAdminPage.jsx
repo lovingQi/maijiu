@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, Modal, Form, Input, Select, message, Popconfirm } from 'antd'
+import { Card, Table, Tag, Button, Space, Modal, Form, Input, Select, message, Popconfirm, Tooltip } from 'antd'
 import { api, auth } from '../api.js'
 
 const ROLES = [
@@ -81,6 +81,16 @@ export default function UserAdminPage() {
     }
   }
 
+  const doDelete = async (row) => {
+    try {
+      await api.deleteUser(row.id)
+      message.success('已删除用户')
+      load()
+    } catch (e) {
+      message.error('删除失败：' + e.message)
+    }
+  }
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 64 },
     {
@@ -114,28 +124,52 @@ export default function UserAdminPage() {
     },
     {
       title: '操作',
-      width: 220,
-      render: (_, row) => (
-        <Space>
-          <Button
-            size="small"
-            onClick={() => {
-              setCurrent(row)
-              setPwdOpen(true)
-            }}
-          >
-            改密码
+      width: 300,
+      render: (_, row) => {
+        const otherActiveAdmins = data.filter(
+          (u) => u.role === 'admin' && u.active && u.id !== row.id
+        ).length
+        const disabledDelete =
+          row.username === me || (row.role === 'admin' && otherActiveAdmins === 0)
+        const deleteBtn = (
+          <Button size="small" danger disabled={disabledDelete}>
+            删除
           </Button>
-          <Popconfirm
-            title={row.active ? `确认停用 ${row.username}？` : `确认启用 ${row.username}？`}
-            onConfirm={() => toggleActive(row)}
-          >
-            <Button size="small" danger={row.active}>
-              {row.active ? '停用' : '启用'}
+        )
+        return (
+          <Space>
+            <Button
+              size="small"
+              onClick={() => {
+                setCurrent(row)
+                setPwdOpen(true)
+              }}
+            >
+              改密码
             </Button>
-          </Popconfirm>
-        </Space>
-      ),
+            <Popconfirm
+              title={row.active ? `确认停用 ${row.username}？` : `确认启用 ${row.username}？`}
+              onConfirm={() => toggleActive(row)}
+            >
+              <Button size="small" danger={row.active}>
+                {row.active ? '停用' : '启用'}
+              </Button>
+            </Popconfirm>
+            {disabledDelete ? (
+              <Tooltip title={row.username === me ? '不能删除自己' : '必须至少保留一个可用管理员'}>
+                {deleteBtn}
+              </Tooltip>
+            ) : (
+              <Popconfirm
+                title={`确认彻底删除 ${row.username}？该用户的全部历史数据将一并删除且不可恢复`}
+                onConfirm={() => doDelete(row)}
+              >
+                {deleteBtn}
+              </Popconfirm>
+            )}
+          </Space>
+        )
+      },
     },
   ]
 
