@@ -75,6 +75,7 @@ def generate_sales_suggestions(
     knowledge = "\n".join(f"- {h['title']}：{h['content']}" for h in hits)
 
     persona = session.persona or {}
+    display_name = persona.get("display_name", "客户")
     scene = SCENES.get(persona.get("scene", ""))
     pers = PERSONALITIES.get(persona.get("personality", ""))
     language = persona.get("language", "zh")
@@ -83,6 +84,8 @@ def generate_sales_suggestions(
     system_prompt = (
         "你是一名资深白酒销售教练，正在手把手指导一名【销售】与客户沟通。\n"
         f"客户画像：{scene.context if scene else ''}；性格：{pers.description if pers else ''}。\n"
+        f"客户称呼：{display_name}（如需在话术中称呼对方，请统一使用与此一致的尊称，"
+        "例如「刘先生」可称『刘先生/刘总』，切勿编造其他姓氏）。\n"
         f"客户当前状态：信任={st.get('trust')} 情绪={st.get('emotion')} "
         f"购买意愿={st.get('purchase_intent')}；未化解异议：{objection_stack or '无'}。\n"
         + (
