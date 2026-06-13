@@ -15,6 +15,13 @@ DEFAULT_DEAL_TRUST = 60
 MANUAL_INTENT_RELAX = 10  # 手动结束放宽量：手动成交意愿线 = deal_intent - 该值
 MANUAL_TRUST_FLOOR = 40  # 手动结束的信任护栏
 
+# LLM 校准融合参数（Z2：方向 + 有界强度）
+CAL_DIR_SIGN = {"up": 1, "flat": 0, "down": -1}
+CAL_MAX_STEP = 8  # 强度=1 时 LLM 单维度想推动的分值上限
+W_MACHINE = 0.5  # 状态机增量权重
+W_LLM = 0.5  # LLM 校准增量权重
+TURN_CAP = 12  # 融合后单维度单轮变化的硬上限
+
 
 class Strategy(str, enum.Enum):
     cooperate = "cooperate"  # 配合
@@ -65,6 +72,18 @@ class SalesMoveAnalysis:
     asked_question: bool = False  # 挖掘需求
 
 
+@dataclass
+class StateCalibration:
+    """LLM 对客户本轮表现的状态校准（方向 up/flat/down + 强度 0~1）。"""
+
+    trust_dir: str = "flat"
+    trust_strength: float = 0.0
+    emotion_dir: str = "flat"
+    emotion_strength: float = 0.0
+    intent_dir: str = "flat"
+    intent_strength: float = 0.0
+
+
 def _clamp(v: float, lo: int = 0, hi: int = 100) -> int:
     return int(max(lo, min(hi, round(v))))
 
@@ -98,6 +117,79 @@ def apply_move(state: HiddenState, analysis: SalesMoveAnalysis, dynamics: dict) 
         emotion=_clamp(emotion),
         purchase_intent=_clamp(intent),
         objection_stack=stack,
+    )
+
+
+def parse_calibration(data: dict) -> StateCalibration:
+    """将 LLM 输出的校准 JSON 解析为 StateCalibration（容错：非法值取默认/钳制）。
+
+    约定结构：{"trust":{"dir","str"},"emotion":{...},"intent":{...}}。
+    """
+
+    def _one(key: str) -> tuple[str, float]:
+        d = data.get(key) or {}
+        direction = d.get("dir", "flat")
+        if direction not in CAL_DIR_SIGN:
+            direction = "flat"
+        try:
+            strength = float(d.get("str", 0.0))
+        except (TypeError, ValueError):
+            strength = 0.0
+        strength = max(0.0, min(1.0, strength))
+        return direction, strength
+
+    t_dir, t_str = _one("trust")
+    e_dir, e_str = _one("emotion")
+    i_dir, i_str = _one("intent")
+    return StateCalibration(
+        trust_dir=t_dir,
+        trust_strength=t_str,
+        emotion_dir=e_dir,
+        emotion_strength=e_str,
+        intent_dir=i_dir,
+        intent_strength=i_str,
+    )
+
+
+def fuse_calibration(
+    prev: HiddenState,
+    machine_state: HiddenState,
+    calibration: StateCalibration | None,
+    *,
+    w_machine: float = W_MACHINE,
+    w_llm: float = W_LLM,
+    max_step: float = CAL_MAX_STEP,
+    turn_cap: float = TURN_CAP,
+) -> HiddenState:
+    """状态机增量为底盘，叠加 LLM 校准（有上限）融合出最终状态。
+
+    calibration 为 None 时退化为纯状态机结果（占位/解析失败回退）。
+    异议栈沿用状态机结果，不参与数值融合。
+    """
+    dims = (
+        ("trust", calibration.trust_dir if calibration else "flat",
+         calibration.trust_strength if calibration else 0.0),
+        ("emotion", calibration.emotion_dir if calibration else "flat",
+         calibration.emotion_strength if calibration else 0.0),
+        ("purchase_intent", calibration.intent_dir if calibration else "flat",
+         calibration.intent_strength if calibration else 0.0),
+    )
+    fused: dict[str, int] = {}
+    for attr, direction, strength in dims:
+        prev_v = getattr(prev, attr)
+        machine_delta = getattr(machine_state, attr) - prev_v
+        if calibration is None:
+            final_delta = machine_delta
+        else:
+            llm_delta = CAL_DIR_SIGN[direction] * strength * max_step
+            fused_delta = w_machine * machine_delta + w_llm * llm_delta
+            final_delta = max(-turn_cap, min(turn_cap, fused_delta))
+        fused[attr] = _clamp(prev_v + final_delta)
+    return HiddenState(
+        trust=fused["trust"],
+        emotion=fused["emotion"],
+        purchase_intent=fused["purchase_intent"],
+        objection_stack=list(machine_state.objection_stack),
     )
 
 

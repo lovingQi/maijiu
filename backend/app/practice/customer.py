@@ -5,11 +5,16 @@
 """
 from __future__ import annotations
 
+import json
+import re
+
 from app.guardrails.guards import validate_in_character
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
 from app.persona.catalog import PERSONALITIES, SCENES
-from app.practice.state import HiddenState, Strategy
+from app.practice.state import HiddenState, StateCalibration, Strategy, parse_calibration
+
+_CAL_RE = re.compile(r"<CAL>\s*(\{.*?\})\s*</CAL>", re.DOTALL)
 
 # 占位兜底话术：策略 -> 话术模板
 _CANNED = {
@@ -38,7 +43,11 @@ def _persona_system_prompt(persona: dict) -> str:
         f"{lang_req}\n"
         "要求：①始终以客户身份对话，绝不承认自己是AI或语言模型；"
         "②回复简短口语化（1~2句为主、必要时3句）；③根据销售表现自然表现出态度变化；"
-        "④不要输出括号()或（）内的动作、神态、心理描写，直接说话。"
+        "④不要输出括号()或（）内的动作、神态、心理描写，直接说话；"
+        "⑤在你的口语回复之后另起一行，输出一行系统标记 <CAL>{...}</CAL>，"
+        "按“相对你上一句的变化”给出客户对【信任/情绪/购买意愿】的方向（up/flat/down）与强度（0~1小数），"
+        '形如 <CAL>{"trust":{"dir":"up","str":0.5},"emotion":{"dir":"flat","str":0},"intent":{"dir":"up","str":0.7}}</CAL>，'
+        "该标记仅供系统使用，不要在正文中提及或解释它。"
     )
 
 
@@ -50,6 +59,22 @@ def _canned_reply(persona: dict, state: HiddenState, strategy: Strategy) -> str:
     return _CANNED.get(strategy, _CANNED[Strategy.cooperate]) + style_tag
 
 
+def _extract(raw: str) -> tuple[str, StateCalibration | None]:
+    """从 LLM 原始输出中分离出口语正文与状态校准标记。
+
+    无标记或 JSON 解析失败时校准返回 None（回退纯状态机）。
+    """
+    calibration: StateCalibration | None = None
+    m = _CAL_RE.search(raw or "")
+    if m:
+        try:
+            calibration = parse_calibration(json.loads(m.group(1)))
+        except (ValueError, TypeError):
+            calibration = None
+    body = _CAL_RE.sub("", raw or "").strip()
+    return body, calibration
+
+
 def generate_customer_reply(
     persona: dict,
     state: HiddenState,
@@ -58,10 +83,10 @@ def generate_customer_reply(
     sales_utterance: str,
     model: str | None = None,
     thinking: bool = False,
-) -> str:
+) -> tuple[str, StateCalibration | None]:
     gw = get_model_gateway()
     if gw.is_placeholder:
-        return _canned_reply(persona, state, strategy)
+        return _canned_reply(persona, state, strategy), None
 
     strategy_hint = {
         Strategy.cooperate: "保持配合，顺着话题但仍有保留。",
@@ -81,9 +106,10 @@ def generate_customer_reply(
 
     from app.core.config import get_settings
 
-    max_tokens = get_settings().llm_think_max_tokens if thinking else 300
+    max_tokens = get_settings().llm_think_max_tokens if thinking else 380
     result = gw.chat(
         messages, app="practice", temperature=0.8, max_tokens=max_tokens, model=model, thinking=thinking
     )
-    _, cleaned = validate_in_character(result.content)
-    return cleaned
+    body, calibration = _extract(result.content)
+    _, cleaned = validate_in_character(body)
+    return cleaned, calibration

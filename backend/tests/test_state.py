@@ -2,9 +2,12 @@ from app.practice.state import (
     HiddenState,
     Outcome,
     SalesMoveAnalysis,
+    StateCalibration,
     Strategy,
     apply_move,
+    fuse_calibration,
     maybe_new_objection,
+    parse_calibration,
     select_strategy,
     should_end,
 )
@@ -89,3 +92,36 @@ def test_maybe_new_objection_unique():
     s = HiddenState(objection_stack=["价格太贵了"])
     obj = maybe_new_objection(s, "store_reception")
     assert obj is not None and obj not in s.objection_stack
+
+
+def test_parse_calibration_clamps_and_defaults():
+    cal = parse_calibration(
+        {"trust": {"dir": "up", "str": 1.5}, "emotion": {"dir": "wrong", "str": 0.3}}
+    )
+    assert cal.trust_dir == "up" and cal.trust_strength == 1.0  # str 越界被钳到 1.0
+    assert cal.emotion_dir == "flat"  # 非法方向归 flat
+    assert cal.intent_dir == "flat" and cal.intent_strength == 0.0  # 缺失取默认
+
+
+def test_fuse_none_equals_machine():
+    prev = HiddenState(trust=30, emotion=50, purchase_intent=25)
+    machine = HiddenState(trust=36, emotion=54, purchase_intent=28)
+    out = fuse_calibration(prev, machine, None)
+    assert out.trust == 36 and out.emotion == 54 and out.purchase_intent == 28
+
+
+def test_fuse_follows_llm_up():
+    prev = HiddenState(trust=40, emotion=50, purchase_intent=40)
+    machine = HiddenState(trust=40, emotion=50, purchase_intent=42)  # 状态机仅小幅 +2
+    cal = StateCalibration(intent_dir="up", intent_strength=1.0)
+    out = fuse_calibration(prev, machine, cal)
+    assert out.purchase_intent > machine.purchase_intent  # LLM 校准让意愿跟随客户表现更快
+
+
+def test_fuse_turn_cap():
+    prev = HiddenState(trust=50, emotion=50, purchase_intent=50)
+    machine = HiddenState(trust=70, emotion=50, purchase_intent=50)  # 状态机大幅 +20
+    cal = StateCalibration(trust_dir="up", trust_strength=1.0)
+    out = fuse_calibration(prev, machine, cal)
+    assert out.trust - prev.trust <= 12  # 单轮变化被 TURN_CAP 钳住
+    assert 0 <= out.trust <= 100

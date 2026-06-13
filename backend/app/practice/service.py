@@ -21,6 +21,7 @@ from app.practice.state import (
     Outcome,
     Strategy,
     apply_move,
+    fuse_calibration,
     judge_manual_end,
     maybe_new_objection,
     select_strategy,
@@ -251,24 +252,27 @@ def handle_turn(
         )
     )
 
-    # 状态推演
-    state = apply_move(state, analysis, _personality_dynamics(session.personality))
+    # 状态推演（客观底盘）
+    machine_state = apply_move(state, analysis, _personality_dynamics(session.personality))
 
-    # 选策略；必要时提出新异议
-    strategy = select_strategy(state, session.personality)
-    if strategy == Strategy.object and not state.objection_stack:
-        new_obj = maybe_new_objection(state, session.scene)
+    # 选策略；必要时提出新异议（策略基于校准前的状态机结果）
+    strategy = select_strategy(machine_state, session.personality)
+    if strategy == Strategy.object and not machine_state.objection_stack:
+        new_obj = maybe_new_objection(machine_state, session.scene)
         if new_obj:
-            state.objection_stack.append(new_obj)
+            machine_state.objection_stack.append(new_obj)
 
-    # 生成客户回复 + 输出审核
+    # 生成客户回复 + 输出审核（同一次调用带回状态校准）
     history_with_sales = history + [{"role": "sales", "content": utterance}]
-    raw_reply = customer.generate_customer_reply(
-        session.persona, state, strategy, window(history_with_sales), utterance,
+    raw_reply, calibration = customer.generate_customer_reply(
+        session.persona, machine_state, strategy, window(history_with_sales), utterance,
         model=model, thinking=thinking,
     )
     out_check = safety.check_output(raw_reply)
     reply = out_check.filtered_text
+
+    # 融合：状态机底盘 + LLM 校准（calibration 为 None 时退化为纯状态机）
+    final_state = fuse_calibration(state, machine_state, calibration)
 
     # 记录客户回复
     ai_turn_no = next_turn_no + 1
@@ -279,13 +283,13 @@ def handle_turn(
             role="ai_customer",
             content=reply,
             strategy=strategy.value,
-            hidden_state_snapshot=state.to_dict(),
+            hidden_state_snapshot=final_state.to_dict(),
         )
     )
 
     # 更新会话
     session.turn_count += 1
-    session.hidden_state = state.to_dict()
+    session.hidden_state = final_state.to_dict()
     if should_refresh_summary(session.turn_count):
         session.summary = rolling_summary(
             history_with_sales + [{"role": "ai_customer", "content": reply}], session.summary,
@@ -293,7 +297,7 @@ def handle_turn(
         )
 
     deal_intent, deal_trust = _deal_thresholds(db)
-    ended, outcome = should_end(state, session.turn_count, MAX_TURNS, deal_intent, deal_trust)
+    ended, outcome = should_end(final_state, session.turn_count, MAX_TURNS, deal_intent, deal_trust)
     if ended:
         session.status = SessionStatus.ended
         session.outcome = outcome.value
@@ -328,5 +332,5 @@ def handle_turn(
         "ended": ended,
         "outcome": outcome.value if ended else None,
         "blocked": False,
-        "hidden_state": state.to_dict() if reveal else None,
+        "hidden_state": final_state.to_dict() if reveal else None,
     }
