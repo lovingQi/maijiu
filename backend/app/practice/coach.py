@@ -10,6 +10,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.logging import logger
 from app.memory.memory import window
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
@@ -70,7 +71,8 @@ def generate_sales_suggestions(
         query = f"{last_customer} {objection_stack[-1]}".strip()
     try:
         hits = hybrid_search(db, query, 3) if query else []
-    except Exception:  # noqa: BLE001 - 检索失败则无知识上下文
+    except Exception as e:  # noqa: BLE001 - 检索失败则无知识上下文
+        logger.warning(f"[coach] RAG 检索失败 session={session.id}: {e!r}")
         hits = []
     knowledge = "\n".join(f"- {h['title']}：{h['content']}" for h in hits)
 
@@ -126,12 +128,28 @@ def generate_sales_suggestions(
             tools=[_SUGGEST_TOOL],
             tool_choice={"type": "function", "function": {"name": "submit_suggestions"}},
         )
-    except Exception:  # noqa: BLE001 - 生成失败静默兜底
+    except Exception as e:  # noqa: BLE001 - 生成失败静默兜底
+        logger.warning(f"[coach] 建议生成调用失败 session={session.id}: {e!r}")
         return []
 
     for call in result.tool_calls:
         if call.name == "submit_suggestions":
             raw = call.args.get("suggestions") or []
             out = [str(s).strip() for s in raw if str(s).strip()]
+            if out:
+                logger.info(
+                    f"[coach] 建议生成成功 session={session.id} n={len(out)} "
+                    f"ctok={result.usage.completion_tokens}"
+                )
+            else:
+                logger.warning(
+                    f"[coach] 工具返回空建议 session={session.id} "
+                    f"ctok={result.usage.completion_tokens} args_keys={list(call.args.keys())}"
+                )
             return out[:n]
+    logger.warning(
+        f"[coach] 未获得有效 tool_call session={session.id} "
+        f"ncalls={len(result.tool_calls)} ctok={result.usage.completion_tokens} "
+        f"content_head={result.content[:120]!r}"
+    )
     return []
