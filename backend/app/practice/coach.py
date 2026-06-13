@@ -82,7 +82,7 @@ def generate_sales_suggestions(
     lang_req = "用西班牙语输出每条话术。" if language == "es" else "用简体中文输出每条话术。"
 
     system_prompt = (
-        "你是一名资深白酒销售教练，正在手把手指导一名【销售】与客户沟通。\n"
+        "你是一名资深酒类销售教练，正在手把手指导一名【销售】与客户沟通。\n"
         f"客户画像：{scene.context if scene else ''}；性格：{pers.description if pers else ''}。\n"
         f"客户称呼：{display_name}（如需在话术中称呼对方，请统一使用与此一致的尊称，"
         "例如「刘先生」可称『刘先生/刘总』，切勿编造其他姓氏）。\n"

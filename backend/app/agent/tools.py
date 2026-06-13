@@ -55,7 +55,7 @@ def retrieval_tool(db: Session, query: str, top_k: int | None = None) -> list[di
 
 @tool
 def retrieve(query: str) -> str:
-    """检索白酒销售知识库（产品/物料/话术/品牌史/客户画像），返回与查询最相关的资料片段。"""
+    """检索酒类销售知识库（产品/物料/话术/品牌史/客户画像），返回与查询最相关的资料片段。"""
     ctx = _ctx()
     db = ctx.get("db")
     if db is None:

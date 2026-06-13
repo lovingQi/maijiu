@@ -28,7 +28,7 @@ from app.model_gateway.langchain_adapter import (
 )
 
 _SYSTEM_PROMPT = (
-    "你是白酒销售知识助手。回答用户的物料/产品/话术类问题时，必须先调用 retrieve 工具"
+    "你是酒类销售知识助手。回答用户的物料/产品/话术类问题时，必须先调用 retrieve 工具"
     "检索知识库，并严格依据检索到的资料作答；若资料不足，请如实说明无法回答，不要编造。"
     "回答使用简洁中文。"
 )
