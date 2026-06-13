@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Input, Button, Space, Popconfirm, message } from 'antd'
+import { Card, Input, Button, Space, Popconfirm, message } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 export default function SensitiveWordPage() {
+  const isMobile = useIsMobile()
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [word, setWord] = useState('')
@@ -79,7 +82,7 @@ export default function SensitiveWordPage() {
             value={word}
             onChange={(e) => setWord(e.target.value)}
             onPressEnter={add}
-            style={{ width: 200 }}
+            style={{ width: isMobile ? '100%' : 200 }}
           />
           <Button type="primary" onClick={add}>
             添加
@@ -88,7 +91,7 @@ export default function SensitiveWordPage() {
         </Space>
       }
     >
-      <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
+      <ResponsiveTable rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
     </Card>
   )
 }

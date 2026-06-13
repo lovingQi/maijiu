@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Layout, Menu, Space, Tag, Tour, Typography } from 'antd'
+import { Button, Drawer, Grid, Layout, Menu, Space, Tag, Tour, Typography } from 'antd'
 import {
+  MenuOutlined,
   CommentOutlined,
   QuestionCircleOutlined,
   DatabaseOutlined,
@@ -44,6 +45,9 @@ export default function App() {
   const location = useLocation()
   const [loggedIn, setLoggedIn] = useState(auth.isLoggedIn())
   const [tourOpen, setTourOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const screens = Grid.useBreakpoint()
+  const showHamburger = !screens.lg
   const selected = '/' + (location.pathname.split('/')[1] || 'practice')
 
   // 新手引导高亮目标
@@ -164,15 +168,25 @@ export default function App() {
         <Header
           style={{
             background: '#fff',
-            paddingInline: 24,
+            paddingInline: showHamburger ? 12 : 24,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <Title level={4} style={{ margin: '16px 0' }}>
-            销售 AI 陪练系统 · 一期
-          </Title>
+          <Space>
+            {showHamburger && (
+              <Button
+                type="text"
+                aria-label="菜单"
+                icon={<MenuOutlined />}
+                onClick={() => setMobileMenuOpen(true)}
+              />
+            )}
+            <Title level={4} style={{ margin: '16px 0' }}>
+              {showHamburger ? 'AI 陪练' : '销售 AI 陪练系统 · 一期'}
+            </Title>
+          </Space>
           <Space>
             <span>{auth.username()}</span>
             <Tag color={canManage ? 'gold' : 'blue'}>{role}</Tag>
@@ -202,6 +216,32 @@ export default function App() {
           </Routes>
         </Content>
       </Layout>
+      <Drawer
+        placement="left"
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        width={240}
+        title={<span style={{ color: '#fff' }}>销售 AI 陪练</span>}
+        closeIcon={<span style={{ color: '#fff', fontSize: 18 }}>×</span>}
+        styles={{
+          header: { background: '#001529', borderBottom: 'none' },
+          body: { padding: 0, background: '#001529' },
+        }}
+      >
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[selected]}
+          defaultOpenKeys={['manage']}
+          items={menuItems}
+          onClick={({ key }) => {
+            if (key.startsWith('/')) {
+              navigate(key)
+              setMobileMenuOpen(false)
+            }
+          }}
+        />
+      </Drawer>
       <Tour open={tourOpen} onClose={closeTour} onFinish={closeTour} steps={tourSteps} />
     </Layout>
   )

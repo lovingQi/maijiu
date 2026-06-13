@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   Card,
-  Table,
   Button,
   Modal,
   Form,
@@ -13,6 +12,8 @@ import {
   Popconfirm,
 } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const CATEGORIES = [
   { value: 'product', label: '产品' },
@@ -30,6 +31,7 @@ const STATUS = {
 }
 
 export default function KnowledgePage() {
+  const isMobile = useIsMobile()
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
@@ -167,11 +169,12 @@ export default function KnowledgePage() {
         </Space>
       }
     >
-      <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
+      <ResponsiveTable rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
       <Modal
         title={editing ? `编辑知识条目 #${editing.id}` : '新建知识条目'}
         open={open}
+        width={isMobile ? '94vw' : undefined}
         onCancel={() => {
           setOpen(false)
           setEditing(null)

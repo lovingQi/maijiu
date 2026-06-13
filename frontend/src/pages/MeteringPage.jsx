@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Card, Row, Col, Statistic, Table, Button, message, Tag } from 'antd'
+import { Card, Row, Col, Statistic, Button, message, Tag } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
 
 export default function MeteringPage() {
   const [data, setData] = useState(null)
@@ -34,16 +35,16 @@ export default function MeteringPage() {
         }
       >
         <Row gutter={16}>
-          <Col span={6}>
+          <Col xs={12} md={6}>
             <Statistic title="调用次数" value={t.calls || 0} />
           </Col>
-          <Col span={6}>
+          <Col xs={12} md={6}>
             <Statistic title="总 Token" value={t.total_tokens || 0} />
           </Col>
-          <Col span={6}>
+          <Col xs={12} md={6}>
             <Statistic title="输入 / 输出" value={`${t.prompt_tokens || 0} / ${t.completion_tokens || 0}`} />
           </Col>
-          <Col span={6}>
+          <Col xs={12} md={6}>
             <Statistic title="累计成本(元)" value={t.cost || 0} precision={4} />
           </Col>
         </Row>
@@ -52,7 +53,7 @@ export default function MeteringPage() {
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col xs={24} md={12}>
           <Card title="按模型">
-            <Table
+            <ResponsiveTable
               rowKey="model"
               size="small"
               pagination={false}
@@ -68,7 +69,7 @@ export default function MeteringPage() {
         </Col>
         <Col xs={24} md={12}>
           <Card title="按应用">
-            <Table
+            <ResponsiveTable
               rowKey="app"
               size="small"
               pagination={false}
@@ -85,7 +86,7 @@ export default function MeteringPage() {
       </Row>
 
       <Card title="最近调用" style={{ marginTop: 16 }}>
-        <Table
+        <ResponsiveTable
           rowKey={(r, i) => i}
           size="small"
           dataSource={data?.recent || []}

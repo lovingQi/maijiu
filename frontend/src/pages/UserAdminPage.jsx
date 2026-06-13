@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, Modal, Form, Input, Select, Switch, message, Popconfirm, Tooltip } from 'antd'
+import { Card, Tag, Button, Space, Modal, Form, Input, Select, Switch, message, Popconfirm, Tooltip } from 'antd'
 import { api, auth } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const ROLES = [
   { value: 'admin', label: '管理员 admin' },
@@ -9,6 +11,7 @@ const ROLES = [
 ]
 
 export default function UserAdminPage() {
+  const isMobile = useIsMobile()
   const me = auth.username()
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
@@ -203,9 +206,9 @@ export default function UserAdminPage() {
         </Space>
       }
     >
-      <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
+      <ResponsiveTable rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
-      <Modal title="新增用户" open={createOpen} onOk={doCreate} onCancel={() => setCreateOpen(false)} destroyOnClose>
+      <Modal title="新增用户" open={createOpen} onOk={doCreate} onCancel={() => setCreateOpen(false)} destroyOnClose width={isMobile ? '94vw' : undefined}>
         <Form form={createForm} layout="vertical" initialValues={{ role: 'sales' }}>
           <Form.Item name="username" label="用户名" rules={[{ required: true, message: '请输入用户名' }]}>
             <Input placeholder="登录用户名" />
@@ -229,6 +232,7 @@ export default function UserAdminPage() {
         onOk={doResetPwd}
         onCancel={() => setPwdOpen(false)}
         destroyOnClose
+        width={isMobile ? '94vw' : undefined}
       >
         <Form form={pwdForm} layout="vertical">
           <Form.Item

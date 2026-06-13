@@ -43,22 +43,22 @@ export default function ReportView({ report }) {
   return (
     <div>
       <Row gutter={16}>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic title="过程力" value={report.process_score} suffix="分" />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic title="软实力" value={report.soft_score} suffix="分" />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic title="成交意愿" value={report.deal_score} suffix="分" />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <div style={{ color: '#888', fontSize: 14 }}>结果</div>
             <Tag color={outcome.color} style={{ marginTop: 8, fontSize: 16, padding: '4px 12px' }}>

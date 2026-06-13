@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card, Input, Button, Space, Collapse, Tag, Typography, message, Divider, Switch } from 'antd'
 import { ThunderboltOutlined } from '@ant-design/icons'
 import { api } from '../api.js'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const { Paragraph, Text } = Typography
 
@@ -18,6 +19,7 @@ const SERVICE_META = {
 }
 
 export default function KeyAdminPage() {
+  const isMobile = useIsMobile()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -132,7 +134,7 @@ export default function KeyAdminPage() {
               placeholder="模型 ID，如 deepseek-ai/DeepSeek-V4-Pro"
               value={row.id}
               onChange={(e) => updateCatalogRow(idx, { id: e.target.value })}
-              style={{ width: 320 }}
+              style={{ width: isMobile ? '100%' : 320 }}
             />
             <span>思考</span>
             <Switch checked={!!row.think} onChange={(v) => updateCatalogRow(idx, { think: v })} />

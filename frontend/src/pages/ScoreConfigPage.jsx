@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   Card,
-  Table,
   InputNumber,
   Switch,
   Button,
@@ -12,10 +11,13 @@ import {
   message,
 } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const GROUP = { process: { color: 'blue', label: '过程力' }, soft: { color: 'green', label: '软实力' } }
 
 export default function ScoreConfigPage() {
+  const isMobile = useIsMobile()
   const [dims, setDims] = useState([])
   const [loading, setLoading] = useState(false)
   const [deal, setDeal] = useState(null)
@@ -154,7 +156,7 @@ export default function ScoreConfigPage() {
         </Space>
       }
     >
-      <Table rowKey="key" loading={loading} dataSource={dims} columns={columns} size="small" pagination={false} />
+      <ResponsiveTable rowKey="key" loading={loading} dataSource={dims} columns={columns} size="small" pagination={false} />
 
       <Divider>成交判定阈值</Divider>
       <Space size="large" wrap>
@@ -184,7 +186,7 @@ export default function ScoreConfigPage() {
           <div>基础权重 weights</div>
           <Input.TextArea
             rows={8}
-            style={{ width: 240 }}
+            style={{ width: isMobile ? '100%' : 240 }}
             value={dealText.weights}
             onChange={(e) => setDealText((s) => ({ ...s, weights: e.target.value }))}
           />
@@ -193,7 +195,7 @@ export default function ScoreConfigPage() {
           <div>场景权重 scene_weight</div>
           <Input.TextArea
             rows={8}
-            style={{ width: 240 }}
+            style={{ width: isMobile ? '100%' : 240 }}
             value={dealText.scene_weight}
             onChange={(e) => setDealText((s) => ({ ...s, scene_weight: e.target.value }))}
           />
@@ -202,7 +204,7 @@ export default function ScoreConfigPage() {
           <div>性格权重 personality_weight</div>
           <Input.TextArea
             rows={8}
-            style={{ width: 240 }}
+            style={{ width: isMobile ? '100%' : 240 }}
             value={dealText.personality_weight}
             onChange={(e) => setDealText((s) => ({ ...s, personality_weight: e.target.value }))}
           />

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Select, Space, Button, Typography, message } from 'antd'
+import { Card, Select, Space, Button, Typography, message } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const { Text } = Typography
 
@@ -16,6 +18,7 @@ const ACTIONS = [
 const PAGE_SIZE = 20
 
 export default function AuditLogPage() {
+  const isMobile = useIsMobile()
   const [data, setData] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -75,12 +78,12 @@ export default function AuditLogPage() {
       title="操作日志"
       extra={
         <Space>
-          <Select value={action} onChange={onAction} options={ACTIONS} style={{ width: 140 }} />
+          <Select value={action} onChange={onAction} options={ACTIONS} style={{ width: isMobile ? '100%' : 140 }} />
           <Button onClick={() => load(page, action)}>刷新</Button>
         </Space>
       }
     >
-      <Table
+      <ResponsiveTable
         rowKey="id"
         loading={loading}
         dataSource={data}

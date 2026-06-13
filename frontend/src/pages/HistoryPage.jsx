@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Drawer, Space, Switch, Select, Tabs, Spin, Tooltip, message } from 'antd'
+import { Card, Tag, Button, Drawer, Space, Switch, Select, Tabs, Spin, Tooltip, message } from 'antd'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
 import ConversationView from '../components/ConversationView.jsx'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const OUTCOME = {
   deal: { color: 'success', label: '成交' },
@@ -15,6 +17,7 @@ const STATUS = {
 }
 
 export default function HistoryPage() {
+  const isMobile = useIsMobile()
   const canManage = ['admin', 'trainer'].includes(auth.role())
   const isAdmin = auth.role() === 'admin'
   const [data, setData] = useState([])
@@ -164,11 +167,15 @@ export default function HistoryPage() {
         </Space>
       }
     >
-      <Space style={{ marginBottom: 12 }} wrap>
+      <Space
+        wrap
+        direction={isMobile ? 'vertical' : 'horizontal'}
+        style={{ marginBottom: 12, width: isMobile ? '100%' : undefined }}
+      >
         <Select
           placeholder="状态"
           allowClear
-          style={{ width: 120 }}
+          style={{ width: isMobile ? '100%' : 120 }}
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -179,7 +186,7 @@ export default function HistoryPage() {
         <Select
           placeholder="结果"
           allowClear
-          style={{ width: 140 }}
+          style={{ width: isMobile ? '100%' : 140 }}
           value={outcomeFilter}
           onChange={setOutcomeFilter}
           options={[
@@ -193,7 +200,7 @@ export default function HistoryPage() {
             placeholder="学员"
             allowClear
             showSearch
-            style={{ width: 160 }}
+            style={{ width: isMobile ? '100%' : 160 }}
             value={studentFilter}
             onChange={setStudentFilter}
             options={users.map((u) => ({ value: u.username, label: u.username }))}
@@ -201,12 +208,12 @@ export default function HistoryPage() {
         )}
       </Space>
 
-      <Table rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
+      <ResponsiveTable rowKey="id" loading={loading} dataSource={data} columns={columns} size="small" />
 
       <Drawer
         title={current ? `会话 #${current.id}` : '会话'}
         open={drawer}
-        width={680}
+        width={isMobile ? '100%' : 680}
         onClose={() => setDrawer(false)}
       >
         <Tabs

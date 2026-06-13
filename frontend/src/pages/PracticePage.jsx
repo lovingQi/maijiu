@@ -13,11 +13,13 @@ import {
   Divider,
   Tooltip,
   Tabs,
+  Drawer,
 } from 'antd'
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import { api, auth } from '../api.js'
 import ReportView from '../components/ReportView.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const OUTCOME = {
   deal: { color: 'success', label: '成交' },
@@ -60,6 +62,8 @@ function lastStateOf(turns) {
 }
 
 export default function PracticePage() {
+  const isMobile = useIsMobile()
+  const [stateDrawer, setStateDrawer] = useState(false)
   const [scene, setScene] = useState(() => loadPrefs().scene || '')
   const [scenes, setScenes] = useState([{ value: '', label: '随机场景' }])
   const [language, setLanguage] = useState(() => loadPrefs().language || 'zh')
@@ -571,9 +575,9 @@ export default function PracticePage() {
   return (
     <div>
       <Card>
-        <Space wrap>
+        <Space wrap direction={isMobile ? 'vertical' : 'horizontal'} style={isMobile ? { width: '100%' } : undefined}>
           <span>场景：</span>
-          <Select value={scene} onChange={onSceneChange} options={scenes} style={{ width: 140 }} />
+          <Select value={scene} onChange={onSceneChange} options={scenes} style={{ width: isMobile ? '100%' : 140 }} />
           <span>语言：</span>
           <Select
             value={language}
@@ -582,19 +586,19 @@ export default function PracticePage() {
               { value: 'zh', label: '中文' },
               { value: 'es', label: '西班牙语' },
             ]}
-            style={{ width: 110 }}
+            style={{ width: isMobile ? '100%' : 110 }}
           />
           <span>模型：</span>
-          <Select value={model} onChange={onModelChange} options={modelOptions} style={{ width: 180 }} placeholder="默认主力" />
+          <Select value={model} onChange={onModelChange} options={modelOptions} style={{ width: isMobile ? '100%' : 180 }} placeholder="默认主力" />
           <span>思考：</span>
           <Switch checked={thinking} onChange={onToggleThinking} />
           <span>启发式分析：</span>
           <Switch checked={heuristic} onChange={onHeuristicChange} />
           <span>音色：</span>
-          <Select value={voice} onChange={onVoiceChange} options={voices} style={{ width: 160 }} placeholder="默认音色" />
+          <Select value={voice} onChange={onVoiceChange} options={voices} style={{ width: isMobile ? '100%' : 160 }} placeholder="默认音色" />
           <span>教学模式（看隐藏状态）：</span>
           <Switch checked={reveal} onChange={onRevealChange} />
-          <Button type="primary" loading={loading} onClick={start}>
+          <Button type="primary" loading={loading} onClick={start} block={isMobile}>
             开始陪练
           </Button>
           {reopenOptions.length > 0 && (
@@ -602,7 +606,7 @@ export default function PracticePage() {
               value={null}
               onChange={openExisting}
               options={reopenOptions}
-              style={{ width: 220 }}
+              style={{ width: isMobile ? '100%' : 220 }}
               placeholder={`打开进行中会话(${reopenOptions.length})`}
             />
           )}
@@ -645,6 +649,27 @@ export default function PracticePage() {
           <ReportView report={active.report} />
         </>
       )}
+
+      <Drawer
+        title="隐藏状态"
+        placement="right"
+        width="100%"
+        open={stateDrawer}
+        onClose={() => setStateDrawer(false)}
+      >
+        {active && active.lastState ? (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label="信任">{active.lastState.trust}</Descriptions.Item>
+            <Descriptions.Item label="情绪">{active.lastState.emotion}</Descriptions.Item>
+            <Descriptions.Item label="购买意愿">{active.lastState.purchase_intent}</Descriptions.Item>
+            <Descriptions.Item label="异议栈">
+              {(active.lastState.objection_stack || []).join('、') || '无'}
+            </Descriptions.Item>
+          </Descriptions>
+        ) : (
+          <Empty description="暂无隐藏状态" />
+        )}
+      </Drawer>
     </div>
   )
 
@@ -658,6 +683,11 @@ export default function PracticePage() {
               客户：{c.session.display_name} · {c.session.personality_name} · {c.session.scene_name}
             </Tag>
             {isEnded && <Tag color={OUTCOME[c.outcome]?.color}>本局结束：{OUTCOME[c.outcome]?.label}</Tag>}
+            {isMobile && reveal && c.lastState && (
+              <Button size="small" onClick={() => setStateDrawer(true)}>
+                查看隐藏状态
+              </Button>
+            )}
           </Space>
           <div
             style={{
@@ -735,6 +765,14 @@ export default function PracticePage() {
               onMouseDown={voiceDown}
               onMouseUp={voiceUp}
               onMouseLeave={voiceUp}
+              onTouchStart={(e) => {
+                e.preventDefault()
+                voiceDown()
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault()
+                voiceUp()
+              }}
             >
               {recording ? '松开结束' : '按住说话'}
             </Button>
@@ -769,7 +807,7 @@ export default function PracticePage() {
           )}
         </div>
 
-        {reveal && c.lastState && (
+        {!isMobile && reveal && c.lastState && (
           <div style={{ width: 200 }}>
             <Descriptions title="隐藏状态" column={1} size="small" bordered>
               <Descriptions.Item label="信任">{c.lastState.trust}</Descriptions.Item>

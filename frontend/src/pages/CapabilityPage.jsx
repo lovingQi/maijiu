@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Card, Col, Row, Statistic, Table, Tag, Button, Progress, message, Empty } from 'antd'
+import { Card, Col, Row, Statistic, Tag, Button, Progress, message, Empty } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import RadarChart from '../components/RadarChart.jsx'
 import CapabilityTrend from '../components/CapabilityTrend.jsx'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
 
 const STATUS = {
   open: { color: 'processing', label: '进行中' },
@@ -111,19 +112,19 @@ export default function CapabilityPage() {
         {profile ? (
           <>
             <Row gutter={16}>
-              <Col span={4}>
+              <Col xs={12} md={4}>
                 <Statistic title="练习局数" value={profile.sessions} />
               </Col>
-              <Col span={4}>
+              <Col xs={12} md={4}>
                 <Statistic title="成交率" value={Math.round((profile.deal_rate || 0) * 100)} suffix="%" />
               </Col>
-              <Col span={5}>
+              <Col xs={12} md={5}>
                 <Statistic title="过程力" value={profile.process_avg} suffix="分" />
               </Col>
-              <Col span={5}>
+              <Col xs={12} md={5}>
                 <Statistic title="软实力" value={profile.soft_avg} suffix="分" />
               </Col>
-              <Col span={5}>
+              <Col xs={12} md={5}>
                 <Statistic title="成交分" value={profile.deal_avg} suffix="分" />
               </Col>
             </Row>
@@ -146,7 +147,7 @@ export default function CapabilityPage() {
       </Card>
 
       <Card title="我的训练任务" style={{ marginTop: 16 }}>
-        <Table
+        <ResponsiveTable
           rowKey="id"
           dataSource={assignments}
           columns={columns}

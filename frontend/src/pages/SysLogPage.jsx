@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Select, Space, Button, Input, Switch, Tag, Typography, message } from 'antd'
+import { Card, Select, Space, Button, Input, Switch, Tag, Typography, message } from 'antd'
 import { api } from '../api.js'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const { Text, Paragraph } = Typography
 
@@ -16,6 +18,7 @@ const LEVEL_COLOR = { ERROR: 'red', CRITICAL: 'magenta', WARNING: 'orange' }
 const PAGE_SIZE = 20
 
 export default function SysLogPage() {
+  const isMobile = useIsMobile()
   const [enabled, setEnabled] = useState(true)
   const [switching, setSwitching] = useState(false)
 
@@ -119,13 +122,17 @@ export default function SysLogPage() {
       <Card
         title="系统错误日志"
         extra={
-          <Space wrap>
-            <Select value={level} onChange={setLevel} options={LEVELS} style={{ width: 130 }} />
+          <Space
+            wrap
+            direction={isMobile ? 'vertical' : 'horizontal'}
+            style={isMobile ? { width: '100%' } : undefined}
+          >
+            <Select value={level} onChange={setLevel} options={LEVELS} style={{ width: isMobile ? '100%' : 130 }} />
             <Input
               placeholder="请求ID"
               value={requestId}
               onChange={(e) => setRequestId(e.target.value)}
-              style={{ width: 140 }}
+              style={{ width: isMobile ? '100%' : 140 }}
               allowClear
             />
             <Input
@@ -133,16 +140,16 @@ export default function SysLogPage() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               onPressEnter={onSearch}
-              style={{ width: 180 }}
+              style={{ width: isMobile ? '100%' : 180 }}
               allowClear
             />
-            <Button type="primary" onClick={onSearch}>
+            <Button type="primary" onClick={onSearch} block={isMobile}>
               查询
             </Button>
           </Space>
         }
       >
-        <Table
+        <ResponsiveTable
           rowKey="id"
           loading={loading}
           dataSource={data}

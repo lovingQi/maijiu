@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Card, Input, Button, List, Typography, Tag, message, Empty, Switch, Space, Select } from 'antd'
 import { api } from '../api.js'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const { TextArea } = Input
 const { Paragraph, Text } = Typography
 
 export default function QAPage() {
+  const isMobile = useIsMobile()
   const [question, setQuestion] = useState('')
   const [trace, setTrace] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -65,8 +67,12 @@ export default function QAPage() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <Space style={{ marginTop: 12 }} wrap>
-          <Button type="primary" loading={loading} onClick={ask}>
+        <Space
+          wrap
+          direction={isMobile ? 'vertical' : 'horizontal'}
+          style={{ marginTop: 12, width: isMobile ? '100%' : undefined }}
+        >
+          <Button type="primary" loading={loading} onClick={ask} block={isMobile}>
             提问
           </Button>
           <span>模型：</span>
@@ -74,7 +80,7 @@ export default function QAPage() {
             value={model}
             onChange={setModel}
             options={modelOptions}
-            style={{ width: 180 }}
+            style={{ width: isMobile ? '100%' : 180 }}
             placeholder="默认主力"
           />
           <span>思考：</span>

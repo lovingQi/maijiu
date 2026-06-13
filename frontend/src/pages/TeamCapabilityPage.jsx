@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   Card,
-  Table,
   Tag,
   Button,
   Space,
@@ -19,6 +18,8 @@ import { api } from '../api.js'
 import { PERSONALITY_OPTIONS } from '../constants.js'
 import RadarChart from '../components/RadarChart.jsx'
 import CapabilityTrend from '../components/CapabilityTrend.jsx'
+import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import useIsMobile from '../hooks/useIsMobile.js'
 
 const STATUS = {
   open: { color: 'processing', label: '进行中' },
@@ -27,6 +28,7 @@ const STATUS = {
 }
 
 export default function TeamCapabilityPage() {
+  const isMobile = useIsMobile()
   const [team, setTeam] = useState({ members: [], distribution: [] })
   const [loading, setLoading] = useState(false)
   const [sales, setSales] = useState([])
@@ -216,33 +218,38 @@ export default function TeamCapabilityPage() {
   return (
     <div>
       <Card title="团队能力排行榜" loading={loading} extra={<Button onClick={loadTeam}>刷新</Button>}>
-        <Table rowKey="username" dataSource={team.members} columns={memberColumns} size="small" pagination={false} />
+        <ResponsiveTable rowKey="username" dataSource={team.members} columns={memberColumns} size="small" pagination={false} />
       </Card>
 
       <Card title="团队能力分布" style={{ marginTop: 16 }}>
-        <Table rowKey="key" dataSource={team.distribution} columns={distColumns} size="small" pagination={false} />
+        <ResponsiveTable rowKey="key" dataSource={team.distribution} columns={distColumns} size="small" pagination={false} />
       </Card>
 
       <Card title="下发定向训练" style={{ marginTop: 16 }}>
-        <Space wrap align="start">
+        <Space
+          wrap
+          align="start"
+          direction={isMobile ? 'vertical' : 'horizontal'}
+          style={isMobile ? { width: '100%' } : undefined}
+        >
           <Select
             placeholder="学员"
             showSearch
-            style={{ width: 150 }}
+            style={{ width: isMobile ? '100%' : 150 }}
             value={form.sales_username}
             onChange={(v) => setForm({ ...form, sales_username: v })}
             options={sales.map((s) => ({ value: s, label: s }))}
           />
           <Select
             placeholder="场景"
-            style={{ width: 140 }}
+            style={{ width: isMobile ? '100%' : 140 }}
             value={form.scene}
             onChange={(v) => setForm({ ...form, scene: v })}
             options={scenes.map((s) => ({ value: s.key, label: s.name }))}
           />
           <Select
             placeholder="性格"
-            style={{ width: 140 }}
+            style={{ width: isMobile ? '100%' : 140 }}
             value={form.personality}
             onChange={(v) => setForm({ ...form, personality: v })}
             options={PERSONALITY_OPTIONS}
@@ -250,7 +257,7 @@ export default function TeamCapabilityPage() {
           <Select
             mode="multiple"
             placeholder="目标维度"
-            style={{ minWidth: 220 }}
+            style={isMobile ? { width: '100%' } : { minWidth: 220 }}
             value={form.target_dims}
             onChange={(v) => setForm({ ...form, target_dims: v })}
             options={dims.map((d) => ({ value: d.key, label: d.name }))}
@@ -261,10 +268,10 @@ export default function TeamCapabilityPage() {
             value={form.required_count}
             onChange={(v) => setForm({ ...form, required_count: v || 1 })}
             addonBefore="局数"
-            style={{ width: 130 }}
+            style={{ width: isMobile ? '100%' : 130 }}
           />
           <Select
-            style={{ width: 110 }}
+            style={{ width: isMobile ? '100%' : 110 }}
             value={form.language}
             onChange={(v) => setForm({ ...form, language: v })}
             options={[
@@ -274,34 +281,34 @@ export default function TeamCapabilityPage() {
           />
           <Input
             placeholder="备注（可选）"
-            style={{ width: 220 }}
+            style={{ width: isMobile ? '100%' : 220 }}
             value={form.note}
             onChange={(e) => setForm({ ...form, note: e.target.value })}
           />
-          <Button type="primary" loading={saving} onClick={submit}>
+          <Button type="primary" loading={saving} onClick={submit} block={isMobile}>
             下发
           </Button>
         </Space>
       </Card>
 
       <Card title="指派记录" style={{ marginTop: 16 }} extra={<Button onClick={loadAssignments}>刷新</Button>}>
-        <Table rowKey="id" dataSource={assignments} columns={assignColumns} size="small" pagination={false} />
+        <ResponsiveTable rowKey="id" dataSource={assignments} columns={assignColumns} size="small" pagination={false} />
       </Card>
 
-      <Drawer title={profile ? `能力档案 · ${profile.username}` : '能力档案'} open={drawer} width={720} onClose={() => setDrawer(false)}>
+      <Drawer title={profile ? `能力档案 · ${profile.username}` : '能力档案'} open={drawer} width={isMobile ? '100%' : 720} onClose={() => setDrawer(false)}>
         {profile && (
           <>
             <Row gutter={16}>
-              <Col span={6}>
+              <Col xs={12} md={6}>
                 <Statistic title="局数" value={profile.sessions} />
               </Col>
-              <Col span={6}>
+              <Col xs={12} md={6}>
                 <Statistic title="成交率" value={Math.round((profile.deal_rate || 0) * 100)} suffix="%" />
               </Col>
-              <Col span={6}>
+              <Col xs={12} md={6}>
                 <Statistic title="过程力" value={profile.process_avg} />
               </Col>
-              <Col span={6}>
+              <Col xs={12} md={6}>
                 <Statistic title="软实力" value={profile.soft_avg} />
               </Col>
             </Row>
