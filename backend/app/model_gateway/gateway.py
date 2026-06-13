@@ -49,6 +49,7 @@ class ModelGateway:
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
         model: str | None = None,
         thinking: bool | None = None,
     ) -> ChatResult:
@@ -73,6 +74,7 @@ class ModelGateway:
                     temperature=temperature,
                     max_tokens=max_tokens,
                     tools=tools,
+                    tool_choice=tool_choice,
                     enable_thinking=thinking,
                 )
                 self._record(app, result, t0, user_id)
@@ -84,7 +86,9 @@ class ModelGateway:
         # 所有真实 provider 失败 -> Echo 兜底
         logger.error(f"全部模型 provider 失败，回退 Echo 占位：{last_error}")
         t0 = time.perf_counter()
-        result = EchoLLMProvider().chat(messages, temperature=temperature, max_tokens=max_tokens, tools=tools)
+        result = EchoLLMProvider().chat(
+            messages, temperature=temperature, max_tokens=max_tokens, tools=tools, tool_choice=tool_choice
+        )
         self._record(app, result, t0, user_id)
         return result
 

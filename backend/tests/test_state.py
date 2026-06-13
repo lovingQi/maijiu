@@ -5,6 +5,7 @@ from app.practice.state import (
     StateCalibration,
     Strategy,
     apply_move,
+    calibration_from_tool_args,
     fuse_calibration,
     maybe_new_objection,
     parse_calibration,
@@ -125,3 +126,22 @@ def test_fuse_turn_cap():
     out = fuse_calibration(prev, machine, cal)
     assert out.trust - prev.trust <= 12  # 单轮变化被 TURN_CAP 钳住
     assert 0 <= out.trust <= 100
+
+
+def test_calibration_from_tool_args():
+    cal = calibration_from_tool_args(
+        {
+            "reply": "我再想想",
+            "trust_dir": "up", "trust_str": 1.5,  # 强度越界
+            "emotion_dir": "wrong", "emotion_str": 0.3,  # 非法方向
+            "intent_dir": "down", "intent_str": 0.6,
+        }
+    )
+    assert cal.trust_dir == "up" and cal.trust_strength == 1.0  # 钳到 1.0
+    assert cal.emotion_dir == "flat"  # 非法方向归 flat
+    assert cal.intent_dir == "down" and cal.intent_strength == 0.6
+
+    # 缺失字段取默认（flat / 0.0）
+    cal2 = calibration_from_tool_args({"reply": "嗯"})
+    assert cal2.trust_dir == "flat" and cal2.trust_strength == 0.0
+    assert cal2.intent_dir == "flat" and cal2.intent_strength == 0.0

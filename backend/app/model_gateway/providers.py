@@ -28,6 +28,7 @@ class LLMProvider(ABC):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
         enable_thinking: bool | None = None,
     ) -> ChatResult: ...
 
@@ -56,6 +57,7 @@ class HTTPLLMProvider(LLMProvider):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
         enable_thinking: bool | None = None,
     ) -> ChatResult:
         payload: dict = {
@@ -68,7 +70,7 @@ class HTTPLLMProvider(LLMProvider):
             payload["enable_thinking"] = enable_thinking
         if tools:
             payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+            payload["tool_choice"] = tool_choice if tool_choice is not None else "auto"
         resp = httpx.post(
             f"{self._base_url}/chat/completions",
             headers={"Authorization": f"Bearer {self._api_key}"},
@@ -115,6 +117,7 @@ class EchoLLMProvider(LLMProvider):
         temperature: float = 0.7,
         max_tokens: int = 1024,
         tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
         enable_thinking: bool | None = None,
     ) -> ChatResult:
         last_user = next(

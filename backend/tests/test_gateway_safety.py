@@ -36,3 +36,31 @@ def test_analyzer_heuristic_detects_value():
 def test_analyzer_heuristic_detects_pushy():
     a = _heuristic("现在买最后名额了，必须今天定", has_objection=False)
     assert a.pushy > 0.0
+
+
+def test_provider_forwards_tool_choice(monkeypatch):
+    from app.model_gateway import providers as prov
+
+    captured: dict = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "ok"}}], "usage": {}}
+
+    def _fake_post(url, headers=None, json=None, timeout=None):
+        captured["payload"] = json
+        return _Resp()
+
+    monkeypatch.setattr(prov.httpx, "post", _fake_post)
+    p = prov.HTTPLLMProvider("t", "k", "http://x", "m")
+    tool = {"type": "function", "function": {"name": "f"}}
+    choice = {"type": "function", "function": {"name": "f"}}
+
+    p.chat([ChatMessage(role="user", content="hi")], tools=[tool], tool_choice=choice)
+    assert captured["payload"]["tool_choice"] == choice  # 强制对象被透传
+
+    p.chat([ChatMessage(role="user", content="hi")], tools=[tool])
+    assert captured["payload"]["tool_choice"] == "auto"  # 未传时回退 auto

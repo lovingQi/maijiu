@@ -151,6 +151,19 @@ def parse_calibration(data: dict) -> StateCalibration:
     )
 
 
+def calibration_from_tool_args(args: dict) -> StateCalibration:
+    """将 function calling 返回的扁平 args 适配为校准对象（复用 parse_calibration 容错）。
+
+    扁平字段：trust_dir/trust_str、emotion_dir/emotion_str、intent_dir/intent_str。
+    """
+    nested = {
+        "trust": {"dir": args.get("trust_dir"), "str": args.get("trust_str")},
+        "emotion": {"dir": args.get("emotion_dir"), "str": args.get("emotion_str")},
+        "intent": {"dir": args.get("intent_dir"), "str": args.get("intent_str")},
+    }
+    return parse_calibration(nested)
+
+
 def fuse_calibration(
     prev: HiddenState,
     machine_state: HiddenState,

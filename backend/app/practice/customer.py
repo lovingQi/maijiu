@@ -5,16 +5,34 @@
 """
 from __future__ import annotations
 
-import json
-import re
-
 from app.guardrails.guards import validate_in_character
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
 from app.persona.catalog import PERSONALITIES, SCENES
-from app.practice.state import HiddenState, StateCalibration, Strategy, parse_calibration
+from app.practice.state import HiddenState, StateCalibration, Strategy, calibration_from_tool_args
 
-_CAL_RE = re.compile(r"<CAL>\s*(\{.*?\})\s*</CAL>", re.DOTALL)
+_CALIBRATION_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "submit_customer_turn",
+        "description": "提交本轮客户口语回复，并按“相对你上一句”的变化给出三项状态的方向与强度。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "reply": {"type": "string", "description": "客户的口语回复正文（1~3句，不含括号动作/心理描写）"},
+                "trust_dir": {"type": "string", "enum": ["up", "flat", "down"], "description": "信任相对上一句的变化方向"},
+                "trust_str": {"type": "number", "description": "信任变化强度，0~1小数"},
+                "emotion_dir": {"type": "string", "enum": ["up", "flat", "down"], "description": "情绪相对上一句的变化方向"},
+                "emotion_str": {"type": "number", "description": "情绪变化强度，0~1小数"},
+                "intent_dir": {"type": "string", "enum": ["up", "flat", "down"], "description": "购买意愿相对上一句的变化方向"},
+                "intent_str": {"type": "number", "description": "购买意愿变化强度，0~1小数"},
+            },
+            "required": [
+                "reply", "trust_dir", "trust_str", "emotion_dir", "emotion_str", "intent_dir", "intent_str",
+            ],
+        },
+    },
+}
 
 # 占位兜底话术：策略 -> 话术模板
 _CANNED = {
@@ -44,10 +62,8 @@ def _persona_system_prompt(persona: dict) -> str:
         "要求：①始终以客户身份对话，绝不承认自己是AI或语言模型；"
         "②回复简短口语化（1~2句为主、必要时3句）；③根据销售表现自然表现出态度变化；"
         "④不要输出括号()或（）内的动作、神态、心理描写，直接说话；"
-        "⑤在你的口语回复之后另起一行，输出一行系统标记 <CAL>{...}</CAL>，"
-        "按“相对你上一句的变化”给出客户对【信任/情绪/购买意愿】的方向（up/flat/down）与强度（0~1小数），"
-        '形如 <CAL>{"trust":{"dir":"up","str":0.5},"emotion":{"dir":"flat","str":0},"intent":{"dir":"up","str":0.7}}</CAL>，'
-        "该标记仅供系统使用，不要在正文中提及或解释它。"
+        "⑤你必须通过调用 submit_customer_turn 工具来回复：把口语回复放进 reply，"
+        "并按“相对你上一句的变化”给出客户对【信任/情绪/购买意愿】的方向（up/flat/down）与强度（0~1小数）。"
     )
 
 
@@ -57,22 +73,6 @@ def _canned_reply(persona: dict, state: HiddenState, strategy: Strategy) -> str:
     if strategy == Strategy.object and state.objection_stack:
         return f"{state.objection_stack[-1]}。{style_tag}"
     return _CANNED.get(strategy, _CANNED[Strategy.cooperate]) + style_tag
-
-
-def _extract(raw: str) -> tuple[str, StateCalibration | None]:
-    """从 LLM 原始输出中分离出口语正文与状态校准标记。
-
-    无标记或 JSON 解析失败时校准返回 None（回退纯状态机）。
-    """
-    calibration: StateCalibration | None = None
-    m = _CAL_RE.search(raw or "")
-    if m:
-        try:
-            calibration = parse_calibration(json.loads(m.group(1)))
-        except (ValueError, TypeError):
-            calibration = None
-    body = _CAL_RE.sub("", raw or "").strip()
-    return body, calibration
 
 
 def generate_customer_reply(
@@ -106,10 +106,28 @@ def generate_customer_reply(
 
     from app.core.config import get_settings
 
-    max_tokens = get_settings().llm_think_max_tokens if thinking else 380
+    max_tokens = get_settings().llm_think_max_tokens if thinking else 420
     result = gw.chat(
-        messages, app="practice", temperature=0.8, max_tokens=max_tokens, model=model, thinking=thinking
+        messages,
+        app="practice",
+        temperature=0.8,
+        max_tokens=max_tokens,
+        model=model,
+        thinking=thinking,
+        tools=[_CALIBRATION_TOOL],
+        tool_choice={"type": "function", "function": {"name": "submit_customer_turn"}},
     )
-    body, calibration = _extract(result.content)
-    _, cleaned = validate_in_character(body)
+
+    reply = ""
+    calibration: StateCalibration | None = None
+    for call in result.tool_calls:
+        if call.name == "submit_customer_turn":
+            reply = str(call.args.get("reply", ""))
+            calibration = calibration_from_tool_args(call.args)
+            break
+    if not reply:  # 模型未走工具（不支持/抖动/降级 Echo）：回退正文，纯状态机兜底
+        reply = result.content
+        calibration = None
+
+    _, cleaned = validate_in_character(reply)
     return cleaned, calibration
