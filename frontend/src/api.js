@@ -149,6 +149,14 @@ export const api = {
   getCatalog: () => request('/admin/catalog'),
   saveCatalog: (items, def_) =>
     request('/admin/catalog', { method: 'PUT', body: JSON.stringify({ items, default: def_ }) }),
+  // 系统日志（仅 admin）
+  getLoggingStatus: () => request('/admin/logging'),
+  setLoggingStatus: (enabled) =>
+    request('/admin/logging', { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  listErrorLogs: (params = {}) => {
+    const q = new URLSearchParams(params).toString()
+    return request(`/admin/error-logs${q ? '?' + q : ''}`)
+  },
   // 销售能力管理
   getCapabilityProfile: () => request('/capability/profile'),
   getCapabilityProfileOf: (username) => request(`/capability/profile/${encodeURIComponent(username)}`),

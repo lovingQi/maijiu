@@ -16,6 +16,7 @@ import {
   KeyOutlined,
   RadarChartOutlined,
   TrophyOutlined,
+  FileSearchOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -28,6 +29,7 @@ import AuditLogPage from './pages/AuditLogPage.jsx'
 import SensitiveWordPage from './pages/SensitiveWordPage.jsx'
 import UserAdminPage from './pages/UserAdminPage.jsx'
 import KeyAdminPage from './pages/KeyAdminPage.jsx'
+import SysLogPage from './pages/SysLogPage.jsx'
 import HelpPage from './pages/HelpPage.jsx'
 import CapabilityPage from './pages/CapabilityPage.jsx'
 import TeamCapabilityPage from './pages/TeamCapabilityPage.jsx'
@@ -96,6 +98,7 @@ export default function App() {
       ? [
           { key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> },
           { key: '/keys', icon: <KeyOutlined />, label: '密钥管理' },
+          { key: '/syslog', icon: <FileSearchOutlined />, label: '系统日志' },
         ]
       : []),
   ]
@@ -194,6 +197,7 @@ export default function App() {
             {canManage && <Route path="/metering" element={<MeteringPage />} />}
             {isAdmin && <Route path="/users" element={<UserAdminPage />} />}
             {isAdmin && <Route path="/keys" element={<KeyAdminPage />} />}
+            {isAdmin && <Route path="/syslog" element={<SysLogPage />} />}
             <Route path="*" element={<Navigate to="/practice" replace />} />
           </Routes>
         </Content>

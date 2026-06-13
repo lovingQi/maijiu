@@ -14,13 +14,14 @@ from app.auth import models as auth_models  # noqa: F401
 from app.capability import models as capability_models  # noqa: F401
 from app.knowledge import models  # noqa: F401
 from app.metering import models as metering_models  # noqa: F401
+from app.observability import models as observability_models  # noqa: F401
 from app.practice import models as practice_models  # noqa: F401
 from app.safety import models as safety_models  # noqa: F401
 from app.scoring import models as scoring_models  # noqa: F401
 
 
 def init_db() -> None:
-    setup_logging()
+    setup_logging(console_only=True)
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))

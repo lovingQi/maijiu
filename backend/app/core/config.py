@@ -28,6 +28,13 @@ class Settings(BaseSettings):
     app_port: int = 8000
     log_level: str = "INFO"
 
+    # 日志：总开关（A2，运行时可在「系统日志」页切换并写回 .env）、文件目录、轮转/保留
+    log_enabled: bool = True
+    log_dir: str = "logs"
+    log_rotation: str = "00:00"  # 按天轮转（每日 0 点切新文件）
+    log_retention_days: int = 30  # 日志文件保留天数（loguru 自动清理）
+    log_error_retention_days: int = 14  # DB error_log 表保留天数
+
     # 数据库 / 缓存
     database_url: str = "postgresql+psycopg://coach:coach_pwd@localhost:5432/coach"
     redis_url: str = "redis://localhost:6379/0"
