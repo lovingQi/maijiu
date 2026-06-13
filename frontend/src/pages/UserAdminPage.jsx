@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, Modal, Form, Input, Select, message, Popconfirm, Tooltip } from 'antd'
+import { Card, Table, Tag, Button, Space, Modal, Form, Input, Select, Switch, message, Popconfirm, Tooltip } from 'antd'
 import { api, auth } from '../api.js'
 
 const ROLES = [
@@ -81,6 +81,16 @@ export default function UserAdminPage() {
     }
   }
 
+  const toggleFeature = async (row, enabled) => {
+    try {
+      await api.setUserFeature(row.id, 'ai_coach', enabled)
+      message.success(enabled ? '已开启 AI 销售建议' : '已关闭 AI 销售建议')
+      load()
+    } catch (e) {
+      message.error('操作失败：' + e.message)
+    }
+  }
+
   const doDelete = async (row) => {
     try {
       await api.deleteUser(row.id)
@@ -121,6 +131,14 @@ export default function UserAdminPage() {
       dataIndex: 'active',
       width: 90,
       render: (a) => <Tag color={a ? 'success' : 'default'}>{a ? '启用' : '停用'}</Tag>,
+    },
+    {
+      title: 'AI 建议',
+      dataIndex: 'ai_coach',
+      width: 100,
+      render: (v, row) => (
+        <Switch size="small" checked={!!v} onChange={(checked) => toggleFeature(row, checked)} />
+      ),
     },
     {
       title: '操作',

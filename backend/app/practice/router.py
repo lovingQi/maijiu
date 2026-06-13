@@ -3,11 +3,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
-from app.auth.models import User
+from app.auth.models import FEATURE_AI_COACH, User
+from app.auth.service import is_feature_enabled
 from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
 from app.persona.catalog import SCENES
-from app.practice import service
+from app.practice import coach, service
 from app.scoring.tasks import evaluate_in_background
 from app.practice.schemas import (
     MessageRequest,
@@ -16,6 +17,8 @@ from app.practice.schemas import (
     SessionList,
     SessionRead,
     StartSessionRequest,
+    SuggestRequest,
+    SuggestResponse,
     TurnList,
     TurnRead,
 )
@@ -173,3 +176,28 @@ def send_message(
     if result.get("ended"):
         background.add_task(evaluate_in_background, session_id, True)
     return MessageResponse(**result)
+
+
+@router.post(
+    "/sessions/{session_id}/suggestions",
+    response_model=SuggestResponse,
+    dependencies=[Depends(rate_limiter("practice_suggest", 60, 60))],
+)
+def suggestions(
+    session_id: int,
+    payload: SuggestRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    s = service.get_session(db, session_id)
+    if s is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if s.user_id != user.username:
+        raise HTTPException(status_code=403, detail="无权获取该会话的建议")
+    if str(getattr(s.status, "value", s.status)) == "ended":
+        return SuggestResponse(suggestions=[])
+    # 服务端开关校验：关闭则不生成（即使前端误调也不耗模型）
+    if not is_feature_enabled(db, user.username, FEATURE_AI_COACH):
+        return SuggestResponse(suggestions=[])
+    items = coach.generate_sales_suggestions(db, s, model=payload.model, thinking=payload.thinking)
+    return SuggestResponse(suggestions=items)

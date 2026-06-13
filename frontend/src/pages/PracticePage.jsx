@@ -74,6 +74,7 @@ export default function PracticePage() {
   const [recording, setRecording] = useState(false)
   const [loading, setLoading] = useState(false)
   const [input, setInput] = useState('')
+  const [aiCoach, setAiCoach] = useState(false)
 
   // 多会话：convs 按 session.id 存对话；openIds 为打开的标签；activeId 当前激活
   const [convs, setConvs] = useState({})
@@ -165,6 +166,7 @@ export default function PracticePage() {
 
   // 初始化：拉取下拉数据 + 进行中会话，并按 localStorage 恢复已打开标签
   useEffect(() => {
+    api.me().then((m) => setAiCoach(!!m.ai_coach)).catch(() => {})
     api.voiceStatus().then((s) => setVoiceReady(s.asr_ready)).catch(() => setVoiceReady(false))
     api
       .scenes()
@@ -282,7 +284,16 @@ export default function PracticePage() {
       writeSessPref(s.id, { model, thinking, voice, reveal, heuristic })
       setConvs((prev) => ({
         ...prev,
-        [s.id]: { session: s, messages: [], ended: false, outcome: null, lastState: null, report: null },
+        [s.id]: {
+          session: s,
+          messages: [],
+          ended: false,
+          outcome: null,
+          lastState: null,
+          report: null,
+          suggestions: [],
+          suggestLoading: false,
+        },
       }))
       setOpenIds((prev) => [...prev.filter((id) => id !== s.id), s.id])
       setActiveId(s.id)
@@ -357,12 +368,23 @@ export default function PracticePage() {
     }
   }
 
+  const fetchSuggestions = async (id) => {
+    if (!aiCoach) return
+    patchConv(id, { suggestLoading: true, suggestions: [] })
+    try {
+      const r = await api.getSuggestions(id, model, thinking)
+      patchConv(id, { suggestions: r.suggestions || [], suggestLoading: false })
+    } catch (e) {
+      patchConv(id, { suggestions: [], suggestLoading: false })
+    }
+  }
+
   const send = async () => {
     const content = input.trim()
     if (!content || !active || ended) return
     const id = activeId
     setInput('')
-    patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content }] }))
+    patchConv(id, (c) => ({ messages: [...c.messages, { role: 'sales', content }], suggestions: [] }))
     setLoading(true)
     try {
       const r = await api.sendMessage(id, content, reveal, model, thinking, heuristic)
@@ -373,6 +395,7 @@ export default function PracticePage() {
         outcome: r.ended ? r.outcome : c.outcome,
       }))
       if (r.ended) setActiveSessions((prev) => prev.filter((s) => s.id !== id))
+      else if (aiCoach) fetchSuggestions(id)
     } catch (e) {
       message.error('发送失败：' + e.message)
     } finally {
@@ -672,6 +695,30 @@ export default function PracticePage() {
               </div>
             ))}
           </div>
+
+          {!isEnded && id === activeId && aiCoach && (c.suggestLoading || (c.suggestions || []).length > 0) && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
+                AI 销售建议（点选可填入下方编辑后再发）：
+              </div>
+              {c.suggestLoading ? (
+                <Tag color="processing">AI 教练正在想话术…</Tag>
+              ) : (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  {(c.suggestions || []).map((sug, i) => (
+                    <Button
+                      key={i}
+                      block
+                      style={{ textAlign: 'left', whiteSpace: 'normal', height: 'auto', padding: '6px 10px' }}
+                      onClick={() => setInput(sug)}
+                    >
+                      {sug}
+                    </Button>
+                  ))}
+                </Space>
+              )}
+            </div>
+          )}
 
           <Space.Compact style={{ width: '100%', marginTop: 12 }}>
             <Input

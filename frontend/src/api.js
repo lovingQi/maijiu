@@ -70,6 +70,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ content, model, thinking, heuristic }),
     }),
+  getSuggestions: (id, model, thinking) =>
+    request(`/practice/sessions/${id}/suggestions`, {
+      method: 'POST',
+      body: JSON.stringify({ model, thinking }),
+    }),
   // 评分战报
   evaluate: (id, review = true) =>
     request(`/scoring/sessions/${id}/evaluate?review=${review ? 'true' : 'false'}`, { method: 'POST' }),
@@ -133,6 +138,8 @@ export const api = {
     request(`/auth/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }),
   setUserActive: (id, active) =>
     request(`/auth/users/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) }),
+  setUserFeature: (id, feature, enabled) =>
+    request(`/auth/users/${id}/feature`, { method: 'PATCH', body: JSON.stringify({ feature, enabled }) }),
   deleteUser: (id) => request(`/auth/users/${id}`, { method: 'DELETE' }),
   // 在线密钥管理（仅 admin）
   getKeys: () => request('/admin/keys'),

@@ -23,6 +23,7 @@ class UserRead(BaseModel):
     role: str
     active: bool
     onboarded: bool = False
+    ai_coach: bool = False
 
 
 class UserCreate(BaseModel):
@@ -41,6 +42,11 @@ class RoleUpdate(BaseModel):
 
 class ActiveUpdate(BaseModel):
     active: bool
+
+
+class FeatureUpdate(BaseModel):
+    feature: str = Field(..., description="功能键，如 ai_coach")
+    enabled: bool
 
 
 class UserList(BaseModel):

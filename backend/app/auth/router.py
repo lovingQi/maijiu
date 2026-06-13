@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import service
 from app.auth.deps import get_current_user, require_role
-from app.auth.models import User, UserRole
+from app.auth.models import FEATURE_AI_COACH, User, UserRole
 from app.auth.schemas import (
     ActiveUpdate,
+    FeatureUpdate,
     LoginRequest,
     PasswordReset,
     RoleUpdate,
@@ -44,7 +45,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserRead)
-def me(user: User = Depends(get_current_user)):
+def me(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     role = user.role.value if hasattr(user.role, "value") else str(user.role)
     return UserRead(
         id=user.id,
@@ -52,6 +53,7 @@ def me(user: User = Depends(get_current_user)):
         role=role,
         active=user.active,
         onboarded=user.onboarded,
+        ai_coach=service.is_feature_enabled(db, user.username, FEATURE_AI_COACH),
     )
 
 
@@ -72,7 +74,18 @@ def mark_onboarded(
 @router.get("/users", response_model=UserList, dependencies=[Depends(_admin)])
 def list_users(db: Session = Depends(get_db)):
     rows = service.list_users(db)
-    return UserList(total=len(rows), items=rows)
+    items = [
+        UserRead(
+            id=u.id,
+            username=u.username,
+            role=u.role.value if hasattr(u.role, "value") else str(u.role),
+            active=u.active,
+            onboarded=u.onboarded,
+            ai_coach=service.is_feature_enabled(db, u.username, FEATURE_AI_COACH),
+        )
+        for u in rows
+    ]
+    return UserList(total=len(items), items=items)
 
 
 @router.post("/users", response_model=UserRead, status_code=201, dependencies=[Depends(_admin)])
@@ -137,6 +150,23 @@ def update_active(
         ):
             raise HTTPException(status_code=400, detail="必须至少保留一个可用管理员")
     return service.set_active(db, target, payload.active)
+
+
+@router.patch("/users/{user_id}/feature", response_model=UserRead, dependencies=[Depends(_admin)])
+def update_feature(user_id: int, payload: FeatureUpdate, db: Session = Depends(get_db)):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    service.set_feature_flag(db, target.username, payload.feature, payload.enabled)
+    role = target.role.value if hasattr(target.role, "value") else str(target.role)
+    return UserRead(
+        id=target.id,
+        username=target.username,
+        role=role,
+        active=target.active,
+        onboarded=target.onboarded,
+        ai_coach=service.is_feature_enabled(db, target.username, FEATURE_AI_COACH),
+    )
 
 
 @router.delete("/users/{user_id}", status_code=204)

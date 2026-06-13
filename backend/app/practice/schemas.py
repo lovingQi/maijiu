@@ -71,3 +71,12 @@ class MessageResponse(BaseModel):
     # 教学模式（reveal=true）下回传隐藏状态，用于实时显示/复盘
     hidden_state: dict | None = None
     blocked: bool = False
+
+
+class SuggestRequest(BaseModel):
+    model: str | None = Field(default=None, description="本次使用的模型 id；留空用默认主力")
+    thinking: bool = Field(default=False, description="是否开启思考模式（仅支持思考的模型有效）")
+
+
+class SuggestResponse(BaseModel):
+    suggestions: list[str] = []

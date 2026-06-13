@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.auth.models import User, UserRole
+from app.auth.models import User, UserFeatureFlag, UserRole
 from app.auth.security import hash_password, verify_password
 from app.capability.models import TrainingAssignment
 from app.core.config import get_settings
@@ -69,6 +69,38 @@ def set_onboarded(db: Session, user: User, value: bool = True) -> User:
     return user
 
 
+def is_feature_enabled(db: Session, username: str, feature: str) -> bool:
+    """该用户某功能是否开启（无记录视为关闭）。"""
+    row = db.execute(
+        select(UserFeatureFlag).where(
+            UserFeatureFlag.username == username, UserFeatureFlag.feature == feature
+        )
+    ).scalars().first()
+    return bool(row and row.enabled)
+
+
+def get_features(db: Session, username: str) -> dict[str, bool]:
+    """返回该用户的全部功能开关映射。"""
+    rows = db.execute(
+        select(UserFeatureFlag).where(UserFeatureFlag.username == username)
+    ).scalars().all()
+    return {r.feature: r.enabled for r in rows}
+
+
+def set_feature_flag(db: Session, username: str, feature: str, enabled: bool) -> None:
+    """设置某用户某功能开关（upsert）。"""
+    row = db.execute(
+        select(UserFeatureFlag).where(
+            UserFeatureFlag.username == username, UserFeatureFlag.feature == feature
+        )
+    ).scalars().first()
+    if row is None:
+        db.add(UserFeatureFlag(username=username, feature=feature, enabled=enabled))
+    else:
+        row.enabled = enabled
+    db.commit()
+
+
 def authenticate(db: Session, username: str, password: str) -> User | None:
     user = get_by_username(db, username)
     if user is None or not user.active:
@@ -111,6 +143,10 @@ def delete_user(db: Session, user: User, actor: str) -> None:
         delete(UsageLog).where(UsageLog.user_id == username),
         execution_options={"synchronize_session": False},
     ).rowcount
+    flags_deleted = db.execute(
+        delete(UserFeatureFlag).where(UserFeatureFlag.username == username),
+        execution_options={"synchronize_session": False},
+    ).rowcount
 
     db.add(
         AuditLog(
@@ -125,6 +161,7 @@ def delete_user(db: Session, user: User, actor: str) -> None:
                 "sessions_deleted": sessions_deleted,
                 "assignments_deleted": assignments_deleted,
                 "usage_logs_deleted": usage_logs_deleted,
+                "flags_deleted": flags_deleted,
             },
         )
     )

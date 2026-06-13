@@ -2,10 +2,13 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, String, func, text
+from sqlalchemy import Boolean, DateTime, Enum, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+
+# 用户级功能开关键
+FEATURE_AI_COACH = "ai_coach"  # AI 销售建议（陪练时给销售话术候选）
 
 
 class UserRole(str, enum.Enum):
@@ -27,6 +30,21 @@ class User(Base):
     onboarded: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false"), nullable=False
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class UserFeatureFlag(Base):
+    """用户级功能开关（按账户控制；无记录视为关闭）。"""
+
+    __tablename__ = "user_feature_flag"
+    __table_args__ = (UniqueConstraint("username", "feature", name="uq_user_feature"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    feature: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
