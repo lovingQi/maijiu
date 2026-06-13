@@ -33,7 +33,7 @@ SCENES: dict[str, Scene] = {
     "store_reception": Scene(
         key="store_reception",
         name="门店接待",
-        context="你是走进白酒专卖门店的顾客，正在为送礼/自饮挑选白酒，对价格和品质都比较在意。",
+        context="你是走进酒类专卖门店的顾客，正在为送礼/自饮挑选酒水，对价格和品质都比较在意。",
     ),
     "dealer_negotiation": Scene(
         key="dealer_negotiation",
@@ -126,7 +126,7 @@ PERSONALITIES: dict[str, PersonalityVariant] = {
         key="expert",
         name="专业懂行型",
         sample_weight=1.0,
-        description="对白酒工艺/品牌很懂，看重专业度，外行话术会降低其信任。",
+        description="对酒类工艺/品牌很懂，看重专业度，外行话术会降低其信任。",
         style="语气专业、爱追问细节与数据。",
         init_trust=35,
         init_emotion=60,
@@ -164,7 +164,7 @@ PERSONALITIES: dict[str, PersonalityVariant] = {
         key="novice",
         name="外行小白型",
         sample_weight=1.0,
-        description="对白酒几乎不懂，容易被专业名词绕晕，需要被通俗讲解和引导。",
+        description="对酒类几乎不懂，容易被专业名词绕晕，需要被通俗讲解和引导。",
         style="语气好奇外行，常问‘这个跟那个有啥区别/我不太懂’。",
         init_trust=40,
         init_emotion=60,

@@ -55,7 +55,7 @@ def _persona_system_prompt(persona: dict) -> str:
         else "请始终使用简体中文与销售交流。"
     )
     return (
-        f"你在扮演一位白酒销售场景中的【客户】，姓名{persona.get('display_name', '客户')}。\n"
+        f"你在扮演一位酒类销售场景中的【客户】，姓名{persona.get('display_name', '客户')}。\n"
         f"场景：{scene_ctx}\n"
         f"性格：{pers_desc} 说话风格：{pers_style}\n"
         f"{lang_req}\n"

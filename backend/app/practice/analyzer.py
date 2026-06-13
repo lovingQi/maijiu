@@ -12,7 +12,7 @@ from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
 from app.practice.state import SalesMoveAnalysis
 
-_VALUE_WORDS = ["工艺", "口感", "年份", "品质", "原料", "酱香", "浓香", "获奖", "窖藏", "卖点", "价值", "品牌", "限量"]
+_VALUE_WORDS = ["工艺", "口感", "年份", "品质", "原料", "获奖", "卖点", "价值", "品牌", "限量", "酱香", "浓香", "窖藏", "精酿", "原浆", "麦芽", "产区", "橡木桶", "单宁", "酒庄", "陈酿", "手工"]
 _OBJECTION_RESOLVE_WORDS = ["保证", "正品", "防伪", "划算", "性价比", "值", "优惠", "质量", "品质", "支持", "政策", "返利", "动销"]
 _PUSHY_WORDS = ["现在买", "赶紧", "马上", "最后", "名额", "必须", "今天", "立刻", "错过", "就剩", "限时"]
 _RAPPORT_WORDS = ["您", "理解", "为您", "明白", "不急", "慢慢", "您看", "替您", "放心", "贴心"]
