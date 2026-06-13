@@ -7,6 +7,9 @@
 """
 from __future__ import annotations
 
+import json
+import re
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,6 +39,96 @@ _SUGGEST_TOOL = {
         },
     },
 }
+
+
+_STR_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def _salvage_suggestions(raw: str) -> list[str]:
+    """从不合法/不完整的 arguments 文本里宽松抢救 suggestions。
+
+    适配模型偶发返回非法/未闭合 JSON 的情况：定位 "suggestions" 键后的片段，
+    逐个解析其中的 JSON 字符串字面量，即便整段无法 json.loads，也能把已生成的
+    话术逐条救回来。
+    """
+    if not raw:
+        return []
+    idx = raw.find('"suggestions"')
+    segment = raw[idx:] if idx != -1 else raw
+    out: list[str] = []
+    for m in _STR_LITERAL.finditer(segment):
+        lit = m.group(0)
+        if lit == '"suggestions"':
+            continue
+        try:
+            s = json.loads(lit)
+        except json.JSONDecodeError:
+            continue
+        s = str(s).strip()
+        if s:
+            out.append(s)
+    return out
+
+
+def _attempt(
+    gw,
+    messages: list[ChatMessage],
+    *,
+    n: int,
+    model: str | None,
+    thinking: bool,
+    max_tokens: int,
+    session_id: int,
+) -> list[str]:
+    """一次模型调用 + 解析 + 容错抢救；失败返回空列表。"""
+    try:
+        result = gw.chat(
+            messages,
+            app="practice_coach",
+            temperature=0.8,
+            max_tokens=max_tokens,
+            model=model,
+            thinking=thinking,
+            tools=[_SUGGEST_TOOL],
+            tool_choice={"type": "function", "function": {"name": "submit_suggestions"}},
+        )
+    except Exception as e:  # noqa: BLE001 - 生成失败静默兜底
+        logger.warning(f"[coach] 建议生成调用失败 session={session_id}: {e!r}")
+        return []
+
+    for call in result.tool_calls:
+        if call.name != "submit_suggestions":
+            continue
+        raw = call.args.get("suggestions") or []
+        out = [str(s).strip() for s in raw if str(s).strip()]
+        if out:
+            logger.info(
+                f"[coach] 建议生成成功 session={session_id} n={len(out)} "
+                f"ctok={result.usage.completion_tokens}"
+            )
+            return out[:n]
+        # 标准解析为空：从原始 arguments 文本宽松抢救已生成的话术
+        salvaged = _salvage_suggestions(call.raw_args)
+        if salvaged:
+            logger.warning(
+                f"[coach] 标准解析为空，容错抢救成功 session={session_id} "
+                f"n={len(salvaged)} ctok={result.usage.completion_tokens} "
+                f"finish={result.finish_reason}"
+            )
+            return salvaged[:n]
+        logger.warning(
+            f"[coach] 工具返回空建议 session={session_id} "
+            f"ctok={result.usage.completion_tokens} finish={result.finish_reason} "
+            f"args_keys={list(call.args.keys())} "
+            f"raw_args_head={call.raw_args[:500]!r} content_head={result.content[:120]!r}"
+        )
+        return []
+    logger.warning(
+        f"[coach] 未获得有效 tool_call session={session_id} "
+        f"ncalls={len(result.tool_calls)} ctok={result.usage.completion_tokens} "
+        f"finish={result.finish_reason} content_head={result.content[:120]!r}"
+    )
+    return []
 
 
 def _history(db: Session, session_id: int) -> list[dict]:
@@ -117,39 +210,20 @@ def generate_sales_suggestions(
     from app.core.config import get_settings
 
     max_tokens = get_settings().llm_think_max_tokens if thinking else 400
-    try:
-        result = gw.chat(
+    # 首次 + 重试 1 次：偶发空结果（多为 JSON 解析失败）再给一次机会；
+    # 复用同一 messages，不重复 RAG 检索，且建议本就异步于客户回复，不拖慢对话。
+    for attempt in range(2):
+        out = _attempt(
+            gw,
             messages,
-            app="practice_coach",
-            temperature=0.8,
-            max_tokens=max_tokens,
+            n=n,
             model=model,
             thinking=thinking,
-            tools=[_SUGGEST_TOOL],
-            tool_choice={"type": "function", "function": {"name": "submit_suggestions"}},
+            max_tokens=max_tokens,
+            session_id=session.id,
         )
-    except Exception as e:  # noqa: BLE001 - 生成失败静默兜底
-        logger.warning(f"[coach] 建议生成调用失败 session={session.id}: {e!r}")
-        return []
-
-    for call in result.tool_calls:
-        if call.name == "submit_suggestions":
-            raw = call.args.get("suggestions") or []
-            out = [str(s).strip() for s in raw if str(s).strip()]
-            if out:
-                logger.info(
-                    f"[coach] 建议生成成功 session={session.id} n={len(out)} "
-                    f"ctok={result.usage.completion_tokens}"
-                )
-            else:
-                logger.warning(
-                    f"[coach] 工具返回空建议 session={session.id} "
-                    f"ctok={result.usage.completion_tokens} args_keys={list(call.args.keys())}"
-                )
-            return out[:n]
-    logger.warning(
-        f"[coach] 未获得有效 tool_call session={session.id} "
-        f"ncalls={len(result.tool_calls)} ctok={result.usage.completion_tokens} "
-        f"content_head={result.content[:120]!r}"
-    )
+        if out:
+            return out
+        if attempt == 0:
+            logger.info(f"[coach] 建议为空，重试一次 session={session.id}")
     return []

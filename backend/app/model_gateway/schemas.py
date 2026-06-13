@@ -13,6 +13,7 @@ class ToolCall(BaseModel):
     id: str = ""
     name: str
     args: dict = Field(default_factory=dict)
+    raw_args: str = ""  # 模型返回的原始 arguments 文本（诊断用：区分截断/空参/格式异常）
 
 
 class Usage(BaseModel):
@@ -28,3 +29,4 @@ class ChatResult(BaseModel):
     usage: Usage = Field(default_factory=Usage)
     is_placeholder: bool = False
     tool_calls: list[ToolCall] = Field(default_factory=list)
+    finish_reason: str = ""  # 模型停止原因（stop/length/tool_calls 等，诊断用）

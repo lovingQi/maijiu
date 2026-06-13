@@ -79,8 +79,10 @@ class HTTPLLMProvider(LLMProvider):
         )
         resp.raise_for_status()
         data = resp.json()
-        message = data["choices"][0]["message"]
+        choice = data["choices"][0]
+        message = choice["message"]
         content = message.get("content") or ""
+        finish_reason = choice.get("finish_reason", "") or ""
         tool_calls = _parse_tool_calls(message.get("tool_calls"))
         usage_raw = data.get("usage", {}) or {}
         return ChatResult(
@@ -94,6 +96,7 @@ class HTTPLLMProvider(LLMProvider):
             ),
             is_placeholder=False,
             tool_calls=tool_calls,
+            finish_reason=finish_reason,
         )
 
 
@@ -146,9 +149,17 @@ def _parse_tool_calls(raw: list | None) -> list[ToolCall]:
         if not name:
             continue
         args_raw = fn.get("arguments", "{}")
+        raw_str = args_raw if isinstance(args_raw, str) else json.dumps(args_raw, ensure_ascii=False)
         try:
             args = json.loads(args_raw) if isinstance(args_raw, str) else (args_raw or {})
         except json.JSONDecodeError:
             args = {}
-        out.append(ToolCall(id=tc.get("id", ""), name=name, args=args if isinstance(args, dict) else {}))
+        out.append(
+            ToolCall(
+                id=tc.get("id", ""),
+                name=name,
+                args=args if isinstance(args, dict) else {},
+                raw_args=raw_str,
+            )
+        )
     return out
