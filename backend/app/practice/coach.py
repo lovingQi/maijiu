@@ -99,8 +99,24 @@ def _attempt(
     for call in result.tool_calls:
         if call.name != "submit_suggestions":
             continue
-        raw = call.args.get("suggestions") or []
-        out = [str(s).strip() for s in raw if str(s).strip()]
+        raw = call.args.get("suggestions")
+        if isinstance(raw, str):
+            # 模型偶发不守 schema：把数组写成字符串。先尝试按 JSON 数组解析，
+            # 否则当作单条话术，避免 for ch in str 被逐字符拆解。
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = None
+            items = parsed if isinstance(parsed, list) else [raw]
+            logger.warning(
+                f"[coach] suggestions 为字符串而非数组 session={session_id}，"
+                f"已规范化 n={len(items)}"
+            )
+        elif isinstance(raw, (list, tuple)):
+            items = list(raw)
+        else:
+            items = []
+        out = [str(s).strip() for s in items if str(s).strip()]
         if out:
             logger.info(
                 f"[coach] 建议生成成功 session={session_id} n={len(out)} "
