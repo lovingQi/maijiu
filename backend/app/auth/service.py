@@ -69,6 +69,40 @@ def set_onboarded(db: Session, user: User, value: bool = True) -> User:
     return user
 
 
+_AVATAR_PREFIXES = (
+    "data:image/png;base64,",
+    "data:image/jpeg;base64,",
+    "data:image/webp;base64,",
+)
+
+
+def validate_avatar(value: str | None) -> None:
+    """校验头像 data-url：None 放行（清除）；否则须为 png/jpeg/webp 的 base64 且 ≤ 700KB 文本。"""
+    if value is None:
+        return
+    if not isinstance(value, str) or not value.startswith(_AVATAR_PREFIXES):
+        raise ValueError("头像格式不支持（仅 png/jpeg/webp）")
+    if len(value) > 700_000:
+        raise ValueError("头像过大，请压缩后再上传")
+
+
+def set_avatar(db: Session, user: User, avatar: str | None) -> User:
+    user.avatar = avatar
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def list_avatars(db: Session) -> dict[str, str]:
+    """返回有头像的启用用户的 {用户名: data-url} 映射。"""
+    rows = db.execute(
+        select(User.username, User.avatar).where(
+            User.active.is_(True), User.avatar.is_not(None)
+        )
+    ).all()
+    return {u: a for u, a in rows if a}
+
+
 def is_feature_enabled(db: Session, username: str, feature: str) -> bool:
     """该用户某功能是否开启（无记录视为关闭）。"""
     row = db.execute(

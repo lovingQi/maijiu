@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card, Select, Space, Button, Typography, message } from 'antd'
 import { api } from '../api.js'
 import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import UserBadge from '../components/UserBadge.jsx'
 import useIsMobile from '../hooks/useIsMobile.js'
 
 const { Text } = Typography
@@ -58,7 +59,7 @@ export default function AuditLogPage() {
       width: 180,
       render: (t) => (t ? new Date(t).toLocaleString() : '-'),
     },
-    { title: '操作人', dataIndex: 'actor', width: 120 },
+    { title: '操作人', dataIndex: 'actor', width: 140, render: (u) => <UserBadge username={u} size={22} /> },
     { title: '动作', dataIndex: 'action', width: 110 },
     { title: '对象类型', dataIndex: 'target_type', width: 140 },
     { title: '对象ID', dataIndex: 'target_id', width: 100, render: (v) => v || '-' },

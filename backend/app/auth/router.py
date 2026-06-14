@@ -7,6 +7,7 @@ from app.auth.deps import get_current_user, require_role
 from app.auth.models import FEATURE_AI_COACH, User, UserRole
 from app.auth.schemas import (
     ActiveUpdate,
+    AvatarUpdate,
     FeatureUpdate,
     LoginRequest,
     PasswordReset,
@@ -40,7 +41,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     role = user.role.value if hasattr(user.role, "value") else str(user.role)
     token = create_access_token(user.username, role)
     return TokenResponse(
-        access_token=token, role=role, username=user.username, onboarded=user.onboarded
+        access_token=token,
+        role=role,
+        username=user.username,
+        onboarded=user.onboarded,
+        avatar=user.avatar,
     )
 
 
@@ -54,7 +59,36 @@ def me(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
         active=user.active,
         onboarded=user.onboarded,
         ai_coach=service.is_feature_enabled(db, user.username, FEATURE_AI_COACH),
+        avatar=user.avatar,
     )
+
+
+@router.post("/me/avatar", response_model=UserRead)
+def set_my_avatar(
+    payload: AvatarUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    try:
+        service.validate_avatar(payload.avatar)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    u = service.set_avatar(db, user, payload.avatar)
+    role = u.role.value if hasattr(u.role, "value") else str(u.role)
+    return UserRead(
+        id=u.id,
+        username=u.username,
+        role=role,
+        active=u.active,
+        onboarded=u.onboarded,
+        ai_coach=service.is_feature_enabled(db, u.username, FEATURE_AI_COACH),
+        avatar=u.avatar,
+    )
+
+
+@router.get("/avatars")
+def list_avatars(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {"items": service.list_avatars(db)}
 
 
 @router.post("/me/onboarded", response_model=UserRead)
@@ -82,10 +116,33 @@ def list_users(db: Session = Depends(get_db)):
             active=u.active,
             onboarded=u.onboarded,
             ai_coach=service.is_feature_enabled(db, u.username, FEATURE_AI_COACH),
+            avatar=u.avatar,
         )
         for u in rows
     ]
     return UserList(total=len(items), items=items)
+
+
+@router.patch("/users/{user_id}/avatar", response_model=UserRead, dependencies=[Depends(_admin)])
+def set_user_avatar(user_id: int, payload: AvatarUpdate, db: Session = Depends(get_db)):
+    target = service.get_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    try:
+        service.validate_avatar(payload.avatar)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    u = service.set_avatar(db, target, payload.avatar)
+    role = u.role.value if hasattr(u.role, "value") else str(u.role)
+    return UserRead(
+        id=u.id,
+        username=u.username,
+        role=role,
+        active=u.active,
+        onboarded=u.onboarded,
+        ai_coach=service.is_feature_enabled(db, u.username, FEATURE_AI_COACH),
+        avatar=u.avatar,
+    )
 
 
 @router.post("/users", response_model=UserRead, status_code=201, dependencies=[Depends(_admin)])

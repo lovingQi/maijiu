@@ -284,6 +284,17 @@ def get_deal_config(db: Session) -> DealConfig | None:
     ).scalars().first()
 
 
+def get_excellent_threshold(db: Session) -> float:
+    """优秀率判定的综合分阈值（存于成交配置 thresholds.excellent_overall，缺省 80）。"""
+    row = get_deal_config(db)
+    if row and isinstance(row.thresholds, dict):
+        try:
+            return float(row.thresholds.get("excellent_overall", 80))
+        except (TypeError, ValueError):
+            return 80.0
+    return 80.0
+
+
 def update_deal_config(db: Session, data: dict) -> DealConfig:
     row = get_deal_config(db)
     if row is None:

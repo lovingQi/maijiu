@@ -29,6 +29,10 @@ def init_db() -> None:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
     Base.metadata.create_all(bind=engine)
 
+    # 轻量列迁移：为已存在的表补充新增列（create_all 不会 ALTER 既有表）
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE app_user ADD COLUMN IF NOT EXISTS avatar TEXT"))
+
     # 注入默认管理员账号 + 场景/角色种子
     from app.auth.service import ensure_default_admin
     from app.db.session import SessionLocal

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Card, Tag, Button, Space, Modal, Form, Input, Select, Switch, message, Popconfirm, Tooltip } from 'antd'
+import { Card, Tag, Button, Space, Modal, Form, Input, Select, Switch, Upload, message, Popconfirm, Tooltip } from 'antd'
 import { api, auth } from '../api.js'
 import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import UserBadge from '../components/UserBadge.jsx'
 import useIsMobile from '../hooks/useIsMobile.js'
+import { fileToAvatarDataUrl } from '../avatarCrop.js'
+import { setAvatar as setCacheAvatar } from '../avatars.js'
 
 const ROLES = [
   { value: 'admin', label: '管理员 admin' },
@@ -104,15 +107,30 @@ export default function UserAdminPage() {
     }
   }
 
+  const uploadAvatar = (row) => (file) => {
+    fileToAvatarDataUrl(file)
+      .then((dataurl) =>
+        api.setUserAvatar(row.id, dataurl).then(() => {
+          setCacheAvatar(row.username, dataurl)
+          if (row.username === me) auth.setAvatar(dataurl)
+          message.success(`已更新 ${row.username} 的头像`)
+          load()
+        }),
+      )
+      .catch((e) => message.error(e.message || '上传失败'))
+    return false
+  }
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 64 },
     {
       title: '用户名',
       dataIndex: 'username',
-      render: (u) => (
-        <span>
-          {u} {u === me && <Tag color="purple">我</Tag>}
-        </span>
+      render: (u, row) => (
+        <Space>
+          <UserBadge username={u} avatar={row.avatar} size={22} />
+          {u === me && <Tag color="purple">我</Tag>}
+        </Space>
       ),
     },
     {
@@ -159,6 +177,13 @@ export default function UserAdminPage() {
         )
         return (
           <Space>
+            <Upload
+              accept="image/png,image/jpeg,image/webp"
+              showUploadList={false}
+              beforeUpload={uploadAvatar(row)}
+            >
+              <Button size="small">头像</Button>
+            </Upload>
             <Button
               size="small"
               onClick={() => {

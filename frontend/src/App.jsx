@@ -46,7 +46,9 @@ import TrainingCenterPage from './pages/TrainingCenterPage.jsx'
 import SceneLibraryPage from './pages/SceneLibraryPage.jsx'
 import RoleLibraryPage from './pages/RoleLibraryPage.jsx'
 import CourseAdminPage from './pages/CourseAdminPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
+import UserBadge from './components/UserBadge.jsx'
 import { api, auth } from './api.js'
 import { useThemeMode } from './theme/ThemeProvider.jsx'
 import logo from './assets/logo.png'
@@ -236,7 +238,12 @@ export default function App() {
                 onClick={toggle}
               />
             </Tooltip>
-            <span>{auth.username()}</span>
+            <UserBadge
+              username={auth.username()}
+              avatar={auth.avatar()}
+              size={28}
+              onClick={() => navigate('/profile')}
+            />
             <Tag color={canManage ? 'gold' : 'blue'}>{role}</Tag>
             <Button icon={<LogoutOutlined />} size="small" onClick={logout}>
               退出
@@ -252,6 +259,7 @@ export default function App() {
             <Route path="/qa" element={<QAPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/capability" element={<CapabilityPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             {canManage && <Route path="/scenes" element={<SceneLibraryPage />} />}
             {canManage && <Route path="/roles" element={<RoleLibraryPage />} />}
             <Route path="/help" element={<HelpPage />} />

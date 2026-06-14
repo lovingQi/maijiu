@@ -18,6 +18,7 @@ import {
 import { PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, DeleteOutlined } from '@ant-design/icons'
 import { api } from '../api.js'
 import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import UserBadge from '../components/UserBadge.jsx'
 import useIsMobile from '../hooks/useIsMobile.js'
 
 const { Text } = Typography
@@ -223,7 +224,7 @@ export default function CourseAdminPage() {
   const dimOpts = dims.map((d) => ({ value: d.key, label: d.name }))
 
   const enrollColumns = [
-    { title: '销售', dataIndex: 'sales_username', width: 120 },
+    { title: '销售', dataIndex: 'sales_username', width: 140, render: (u) => <UserBadge username={u} size={22} /> },
     {
       title: '进度',
       width: 120,

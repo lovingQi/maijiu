@@ -13,6 +13,7 @@ class TokenResponse(BaseModel):
     role: str
     username: str
     onboarded: bool = False
+    avatar: str | None = None
 
 
 class UserRead(BaseModel):
@@ -24,6 +25,11 @@ class UserRead(BaseModel):
     active: bool
     onboarded: bool = False
     ai_coach: bool = False
+    avatar: str | None = None
+
+
+class AvatarUpdate(BaseModel):
+    avatar: str | None = None
 
 
 class UserCreate(BaseModel):

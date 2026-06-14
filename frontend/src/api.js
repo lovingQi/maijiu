@@ -3,25 +3,34 @@ const TOKEN_KEY = 'coach_token'
 const ROLE_KEY = 'coach_role'
 const USER_KEY = 'coach_user'
 const ONBOARDED_KEY = 'coach_onboarded'
+const AVATAR_KEY = 'coach_avatar'
 
 export const auth = {
   token: () => localStorage.getItem(TOKEN_KEY) || '',
   role: () => localStorage.getItem(ROLE_KEY) || '',
   username: () => localStorage.getItem(USER_KEY) || '',
+  avatar: () => localStorage.getItem(AVATAR_KEY) || '',
   onboarded: () => localStorage.getItem(ONBOARDED_KEY) === '1',
   setOnboarded: (v) => localStorage.setItem(ONBOARDED_KEY, v ? '1' : '0'),
+  setAvatar: (v) => {
+    if (v) localStorage.setItem(AVATAR_KEY, v)
+    else localStorage.removeItem(AVATAR_KEY)
+  },
   isLoggedIn: () => !!localStorage.getItem(TOKEN_KEY),
-  save: ({ access_token, role, username, onboarded }) => {
+  save: ({ access_token, role, username, onboarded, avatar }) => {
     localStorage.setItem(TOKEN_KEY, access_token)
     localStorage.setItem(ROLE_KEY, role || '')
     localStorage.setItem(USER_KEY, username || '')
     localStorage.setItem(ONBOARDED_KEY, onboarded ? '1' : '0')
+    if (avatar) localStorage.setItem(AVATAR_KEY, avatar)
+    else localStorage.removeItem(AVATAR_KEY)
   },
   clear: () => {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(ROLE_KEY)
     localStorage.removeItem(USER_KEY)
     localStorage.removeItem(ONBOARDED_KEY)
+    localStorage.removeItem(AVATAR_KEY)
   },
 }
 
@@ -130,6 +139,12 @@ export const api = {
     request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   me: () => request('/auth/me'),
   markOnboarded: () => request('/auth/me/onboarded', { method: 'POST' }),
+  // 头像
+  getAvatars: () => request('/auth/avatars'),
+  setMyAvatar: (avatar) =>
+    request('/auth/me/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }),
+  setUserAvatar: (id, avatar) =>
+    request(`/auth/users/${id}/avatar`, { method: 'PATCH', body: JSON.stringify({ avatar }) }),
   // 用户管理（仅 admin）
   listUsers: () => request('/auth/users'),
   createUser: (body) => request('/auth/users', { method: 'POST', body: JSON.stringify(body) }),
@@ -202,6 +217,7 @@ export const api = {
     }),
   listCourseEnrollments: (id) => request(`/courses/${id}/enrollments`),
   myCourses: () => request('/courses/my'),
-  // 首页概览（按角色聚合）
-  overview: () => request('/overview'),
+  // 首页概览（按角色 + 统计周期聚合）
+  overview: (period = 'month') => request(`/overview?period=${encodeURIComponent(period)}`),
+  overviewTrend: (days = 7) => request(`/overview/trend?days=${days}`),
 }

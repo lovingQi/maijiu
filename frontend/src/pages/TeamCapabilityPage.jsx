@@ -19,6 +19,7 @@ import { PERSONALITY_OPTIONS } from '../constants.js'
 import RadarChart from '../components/RadarChart.jsx'
 import CapabilityTrend from '../components/CapabilityTrend.jsx'
 import ResponsiveTable from '../components/ResponsiveTable.jsx'
+import UserBadge from '../components/UserBadge.jsx'
 import useIsMobile from '../hooks/useIsMobile.js'
 
 const STATUS = {
@@ -140,11 +141,7 @@ export default function TeamCapabilityPage() {
     {
       title: '学员',
       dataIndex: 'username',
-      render: (u) => (
-        <Button type="link" size="small" onClick={() => openProfile(u)}>
-          {u}
-        </Button>
-      ),
+      render: (u) => <UserBadge username={u} size={22} onClick={() => openProfile(u)} style={{ color: '#7c1f2b' }} />,
     },
     { title: '局数', dataIndex: 'sessions', width: 70, sorter: (a, b) => a.sessions - b.sessions },
     {
@@ -188,7 +185,7 @@ export default function TeamCapabilityPage() {
   ]
 
   const assignColumns = [
-    { title: '学员', dataIndex: 'sales_username', width: 110 },
+    { title: '学员', dataIndex: 'sales_username', width: 130, render: (u) => <UserBadge username={u} size={22} /> },
     { title: '场景', dataIndex: 'scene_name', width: 100 },
     { title: '性格', dataIndex: 'personality_name', width: 100 },
     {

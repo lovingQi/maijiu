@@ -1,11 +1,12 @@
 import { palette } from '../theme/tokens.js'
 
-// 轻量 SVG 雷达图：展示个人各能力维度，可叠加团队平均作对照（避免引入图表库）
-const SIZE = 340
+// 轻量 SVG 雷达图：展示各能力维度，可叠加对照层（团队平均 / 上一周期）。
+// 含刻度数字（0/20/.../100）与每个维度的实际分值（参照常见雷达图样式）。
+const SIZE = 360
 const CX = SIZE / 2
 const CY = SIZE / 2
 const R = 120
-const RINGS = [25, 50, 75, 100]
+const RINGS = [20, 40, 60, 80, 100]
 
 function pt(angle, value) {
   const r = (Math.max(0, Math.min(100, value)) / 100) * R
@@ -23,10 +24,16 @@ function polygon(data, accessor) {
     .join(' ')
 }
 
-// data: [{key,name,score,group}]；compareMap: { key: score }（团队平均，可选）
-export default function RadarChart({ data = [], compareMap = null }) {
+// data: [{key,name,score,group}]；compareMap: { key: score }（对照层，可选）
+export default function RadarChart({
+  data = [],
+  compareMap = null,
+  valueLabel = '本人',
+  compareLabel = '团队平均',
+}) {
   if (!data.length) return <div style={{ color: '#999' }}>暂无能力数据</div>
   const n = data.length
+  const hasCompare = compareMap && Object.keys(compareMap).length > 0
   return (
     <div>
       <svg width={SIZE} height={SIZE} style={{ maxWidth: '100%' }}>
@@ -44,27 +51,45 @@ export default function RadarChart({ data = [], compareMap = null }) {
             stroke={palette.neutralGrid}
           />
         ))}
+
+        {/* 刻度数字：沿正上方轴标 0/20/.../100 */}
+        {[0, ...RINGS].map((g) => {
+          const y = CY - (g / 100) * R
+          return (
+            <text key={`tick-${g}`} x={CX + 4} y={y - 1} fontSize="9" fill="#aaa" textAnchor="start">
+              {g}
+            </text>
+          )
+        })}
+
+        {/* 轴线 + 维度名 + 实际分值 */}
         {data.map((d, i) => {
           const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n
           const [x, y] = pt(angle, 100)
-          const [lx, ly] = pt(angle, 122)
+          const [lx, ly] = pt(angle, 116)
+          const anchor = Math.abs(lx - CX) < 8 ? 'middle' : lx > CX ? 'start' : 'end'
           return (
             <g key={d.key}>
               <line x1={CX} y1={CY} x2={x} y2={y} stroke={palette.neutralGrid} />
+              <text x={lx} y={ly - 5} fontSize="11" fill="#666" textAnchor={anchor} dominantBaseline="middle">
+                {d.name}
+              </text>
               <text
                 x={lx}
-                y={ly}
-                fontSize="11"
-                fill="#666"
-                textAnchor={Math.abs(lx - CX) < 8 ? 'middle' : lx > CX ? 'start' : 'end'}
+                y={ly + 9}
+                fontSize="12"
+                fontWeight="700"
+                fill={palette.wine}
+                textAnchor={anchor}
                 dominantBaseline="middle"
               >
-                {d.name}
+                {d.score}
               </text>
             </g>
           )
         })}
-        {compareMap && (
+
+        {hasCompare && (
           <polygon
             points={polygon(data, (d) => compareMap[d.key] || 0)}
             fill="rgba(201,168,106,0.10)"
@@ -83,12 +108,12 @@ export default function RadarChart({ data = [], compareMap = null }) {
       <div style={{ display: 'flex', gap: 16, marginTop: 4 }}>
         <span style={{ fontSize: 12 }}>
           <span style={{ display: 'inline-block', width: 10, height: 10, background: palette.wine, marginRight: 4 }} />
-          本人
+          {valueLabel}
         </span>
-        {compareMap && (
+        {hasCompare && (
           <span style={{ fontSize: 12 }}>
             <span style={{ display: 'inline-block', width: 10, height: 10, background: palette.gold, marginRight: 4 }} />
-            团队平均
+            {compareLabel}
           </span>
         )}
       </div>

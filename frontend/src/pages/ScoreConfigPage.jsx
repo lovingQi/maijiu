@@ -22,7 +22,7 @@ export default function ScoreConfigPage() {
   const [loading, setLoading] = useState(false)
   const [deal, setDeal] = useState(null)
   const [dealText, setDealText] = useState({ weights: '', scene_weight: '', personality_weight: '' })
-  const [thresholds, setThresholds] = useState({ deal_intent: 80, deal_trust: 60 })
+  const [thresholds, setThresholds] = useState({ deal_intent: 80, deal_trust: 60, excellent_overall: 80 })
 
   const load = async () => {
     setLoading(true)
@@ -38,6 +38,7 @@ export default function ScoreConfigPage() {
       setThresholds({
         deal_intent: dc.thresholds?.deal_intent ?? 80,
         deal_trust: dc.thresholds?.deal_trust ?? 60,
+        excellent_overall: dc.thresholds?.excellent_overall ?? 80,
       })
     } catch (e) {
       message.error('加载失败：' + e.message)
@@ -92,6 +93,7 @@ export default function ScoreConfigPage() {
         thresholds: {
           deal_intent: Number(thresholds.deal_intent),
           deal_trust: Number(thresholds.deal_trust),
+          excellent_overall: Number(thresholds.excellent_overall),
         },
       }
     } catch (e) {
@@ -176,6 +178,19 @@ export default function ScoreConfigPage() {
             max={100}
             value={thresholds.deal_trust}
             onChange={(v) => setThresholds((s) => ({ ...s, deal_trust: v }))}
+          />
+        </div>
+      </Space>
+
+      <Divider>优秀率判定</Divider>
+      <Space size="large" wrap>
+        <div>
+          <div>优秀分线 excellent_overall（综合分≥此值计为优秀）</div>
+          <InputNumber
+            min={0}
+            max={100}
+            value={thresholds.excellent_overall}
+            onChange={(v) => setThresholds((s) => ({ ...s, excellent_overall: v }))}
           />
         </div>
       </Space>
