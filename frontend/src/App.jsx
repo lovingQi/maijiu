@@ -106,8 +106,6 @@ export default function App() {
     { key: '/qa', icon: <QuestionCircleOutlined />, label: <span ref={qaRef}>物料问答</span> },
     { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>对练记录</span> },
     { key: '/capability', icon: <RadarChartOutlined />, label: '能力档案' },
-    { key: '/scenes', icon: <AppstoreOutlined />, label: '场景库' },
-    { key: '/roles', icon: <UserSwitchOutlined />, label: '角色库' },
     { key: '/help', icon: <ReadOutlined />, label: <span ref={helpRef}>帮助中心</span> },
   ]
   const manageChildren = [
@@ -115,6 +113,8 @@ export default function App() {
       type: 'group',
       label: '内容与训练',
       children: [
+        { key: '/scenes', icon: <AppstoreOutlined />, label: '场景库' },
+        { key: '/roles', icon: <UserSwitchOutlined />, label: '角色库' },
         { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
         { key: '/courses', icon: <ScheduleOutlined />, label: '课程管理' },
         { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
@@ -252,8 +252,8 @@ export default function App() {
             <Route path="/qa" element={<QAPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/capability" element={<CapabilityPage />} />
-            <Route path="/scenes" element={<SceneLibraryPage />} />
-            <Route path="/roles" element={<RoleLibraryPage />} />
+            {canManage && <Route path="/scenes" element={<SceneLibraryPage />} />}
+            {canManage && <Route path="/roles" element={<RoleLibraryPage />} />}
             <Route path="/help" element={<HelpPage />} />
             {canManage && <Route path="/courses" element={<CourseAdminPage />} />}
             {canManage && <Route path="/team-capability" element={<TeamCapabilityPage />} />}
