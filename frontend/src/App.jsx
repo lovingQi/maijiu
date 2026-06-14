@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Drawer, Grid, Layout, Menu, Space, Tag, Tour, Typography } from 'antd'
+import { Button, Drawer, Grid, Layout, Menu, Space, Tag, Tooltip, Tour, Typography } from 'antd'
 import {
   MenuOutlined,
+  BulbOutlined,
+  BulbFilled,
   CommentOutlined,
   QuestionCircleOutlined,
   DatabaseOutlined,
@@ -36,6 +38,8 @@ import CapabilityPage from './pages/CapabilityPage.jsx'
 import TeamCapabilityPage from './pages/TeamCapabilityPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import { api, auth } from './api.js'
+import { useThemeMode } from './theme/ThemeProvider.jsx'
+import logo from './assets/logo.png'
 
 const { Header, Sider, Content } = Layout
 const { Title } = Typography
@@ -46,6 +50,7 @@ export default function App() {
   const [loggedIn, setLoggedIn] = useState(auth.isLoggedIn())
   const [tourOpen, setTourOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const { mode, toggle } = useThemeMode()
   const screens = Grid.useBreakpoint()
   const showHamburger = !screens.lg
   const selected = '/' + (location.pathname.split('/')[1] || 'practice')
@@ -85,26 +90,44 @@ export default function App() {
   const isAdmin = role === 'admin'
 
   const userItems = [
-    { key: '/practice', icon: <CommentOutlined />, label: <span ref={practiceRef}>销售陪练</span> },
+    { key: '/practice', icon: <CommentOutlined />, label: <span ref={practiceRef}>陪练实战</span> },
     { key: '/qa', icon: <QuestionCircleOutlined />, label: <span ref={qaRef}>物料问答</span> },
-    { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>我的对练记录</span> },
-    { key: '/capability', icon: <RadarChartOutlined />, label: '我的能力档案' },
+    { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>对练记录</span> },
+    { key: '/capability', icon: <RadarChartOutlined />, label: '能力档案' },
     { key: '/help', icon: <ReadOutlined />, label: <span ref={helpRef}>帮助中心</span> },
   ]
   const manageChildren = [
-    { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
-    { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
-    { key: '/team-capability', icon: <TrophyOutlined />, label: '能力管理' },
-    { key: '/audit', icon: <AuditOutlined />, label: '操作日志' },
-    { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
-    { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
-    ...(isAdmin
-      ? [
-          { key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> },
-          { key: '/keys', icon: <KeyOutlined />, label: '密钥管理' },
-          { key: '/syslog', icon: <FileSearchOutlined />, label: '系统日志' },
-        ]
-      : []),
+    {
+      type: 'group',
+      label: '内容与训练',
+      children: [
+        { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
+        { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
+        { key: '/team-capability', icon: <TrophyOutlined />, label: '团队能力' },
+      ],
+    },
+    {
+      type: 'group',
+      label: '安全合规',
+      children: [
+        { key: '/sensitive', icon: <SafetyOutlined />, label: '敏感词' },
+        { key: '/audit', icon: <AuditOutlined />, label: '操作日志' },
+      ],
+    },
+    {
+      type: 'group',
+      label: '系统',
+      children: [
+        { key: '/metering', icon: <DashboardOutlined />, label: '计量看板' },
+        ...(isAdmin
+          ? [
+              { key: '/users', icon: <TeamOutlined />, label: <span ref={usersRef}>用户管理</span> },
+              { key: '/keys', icon: <KeyOutlined />, label: '密钥管理' },
+              { key: '/syslog', icon: <FileSearchOutlined />, label: '系统日志' },
+            ]
+          : []),
+      ],
+    },
   ]
   const menuItems = canManage
     ? [
@@ -149,13 +172,15 @@ export default function App() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider breakpoint="lg" collapsedWidth="0">
-        <div style={{ color: '#fff', padding: 16, fontWeight: 600, fontSize: 15 }}>
-          销售 AI 陪练
+      <Sider className="brand-sider" breakpoint="lg" collapsedWidth="0">
+        <div className="brand-logo-wrap">
+          <img className="brand-logo" src={logo} alt="销售 AI 陪练" />
+          <span className="brand-title">销售 AI 陪练</span>
         </div>
         <Menu
           theme="dark"
           mode="inline"
+          style={{ background: 'transparent' }}
           selectedKeys={[selected]}
           defaultOpenKeys={['manage']}
           items={menuItems}
@@ -166,8 +191,8 @@ export default function App() {
       </Sider>
       <Layout>
         <Header
+          className="brand-header"
           style={{
-            background: '#fff',
             paddingInline: showHamburger ? 12 : 24,
             display: 'flex',
             alignItems: 'center',
@@ -188,6 +213,14 @@ export default function App() {
             </Title>
           </Space>
           <Space>
+            <Tooltip title={mode === 'dark' ? '切换到浅色' : '切换到暗色'}>
+              <Button
+                type="text"
+                aria-label="切换明暗主题"
+                icon={mode === 'dark' ? <BulbFilled /> : <BulbOutlined />}
+                onClick={toggle}
+              />
+            </Tooltip>
             <span>{auth.username()}</span>
             <Tag color={canManage ? 'gold' : 'blue'}>{role}</Tag>
             <Button icon={<LogoutOutlined />} size="small" onClick={logout}>
@@ -217,20 +250,18 @@ export default function App() {
         </Content>
       </Layout>
       <Drawer
+        className="brand-drawer"
         placement="left"
         open={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
         width={240}
         title={<span style={{ color: '#fff' }}>销售 AI 陪练</span>}
         closeIcon={<span style={{ color: '#fff', fontSize: 18 }}>×</span>}
-        styles={{
-          header: { background: '#001529', borderBottom: 'none' },
-          body: { padding: 0, background: '#001529' },
-        }}
       >
         <Menu
           theme="dark"
           mode="inline"
+          style={{ background: 'transparent' }}
           selectedKeys={[selected]}
           defaultOpenKeys={['manage']}
           items={menuItems}

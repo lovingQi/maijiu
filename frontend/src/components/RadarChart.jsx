@@ -1,3 +1,5 @@
+import { palette } from '../theme/tokens.js'
+
 // 轻量 SVG 雷达图：展示个人各能力维度，可叠加团队平均作对照（避免引入图表库）
 const SIZE = 340
 const CX = SIZE / 2
@@ -39,7 +41,7 @@ export default function RadarChart({ data = [], compareMap = null }) {
               })
               .join(' ')}
             fill="none"
-            stroke="#eee"
+            stroke={palette.neutralGrid}
           />
         ))}
         {data.map((d, i) => {
@@ -48,7 +50,7 @@ export default function RadarChart({ data = [], compareMap = null }) {
           const [lx, ly] = pt(angle, 122)
           return (
             <g key={d.key}>
-              <line x1={CX} y1={CY} x2={x} y2={y} stroke="#eee" />
+              <line x1={CX} y1={CY} x2={x} y2={y} stroke={palette.neutralGrid} />
               <text
                 x={lx}
                 y={ly}
@@ -65,27 +67,27 @@ export default function RadarChart({ data = [], compareMap = null }) {
         {compareMap && (
           <polygon
             points={polygon(data, (d) => compareMap[d.key] || 0)}
-            fill="rgba(235,87,87,0.06)"
-            stroke="#eb5757"
+            fill="rgba(201,168,106,0.10)"
+            stroke={palette.gold}
             strokeWidth="1.5"
             strokeDasharray="4 3"
           />
         )}
         <polygon
           points={polygon(data, (d) => d.score)}
-          fill="rgba(47,128,237,0.18)"
-          stroke="#2f80ed"
+          fill="rgba(124,31,43,0.18)"
+          stroke={palette.wine}
           strokeWidth="2"
         />
       </svg>
       <div style={{ display: 'flex', gap: 16, marginTop: 4 }}>
         <span style={{ fontSize: 12 }}>
-          <span style={{ display: 'inline-block', width: 10, height: 10, background: '#2f80ed', marginRight: 4 }} />
+          <span style={{ display: 'inline-block', width: 10, height: 10, background: palette.wine, marginRight: 4 }} />
           本人
         </span>
         {compareMap && (
           <span style={{ fontSize: 12 }}>
-            <span style={{ display: 'inline-block', width: 10, height: 10, background: '#eb5757', marginRight: 4 }} />
+            <span style={{ display: 'inline-block', width: 10, height: 10, background: palette.gold, marginRight: 4 }} />
             团队平均
           </span>
         )}

@@ -1,0 +1,164 @@
+/* ===== 品牌全局样式层（配合 antd 主题 token；antd v5 用 :where 低优先级，普通类即可覆盖） ===== */
+
+:root {
+  color-scheme: light;
+  --wine: #7c1f2b;
+  --wine-deep: #3a0d13;
+  --gold: #c9a86a;
+  --gold-soft: #dcc18f;
+  --ivory: #f4ece0;
+  --ivory-card: #fbf7f0;
+  --charcoal: #0f1115;
+  --teal: #3fb6b2;
+
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+
+  --app-bg: var(--ivory);
+  --header-hairline: rgba(124, 31, 43, 0.12);
+  --card-shadow: 0 2px 12px rgba(60, 20, 25, 0.06);
+  --card-shadow-hover: 0 6px 22px rgba(60, 20, 25, 0.1);
+  --brand-title-color: var(--wine);
+  --scrollbar-thumb: rgba(124, 31, 43, 0.35);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: var(--charcoal);
+  --header-hairline: rgba(201, 168, 106, 0.18);
+  --card-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+  --card-shadow-hover: 0 6px 24px rgba(0, 0, 0, 0.55);
+  --brand-title-color: var(--gold-soft);
+  --scrollbar-thumb: rgba(201, 168, 106, 0.35);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--app-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 标题统一衬线（仅标题，正文保持无衬线） */
+.brand-title,
+.ant-card-head-title,
+h1.ant-typography,
+h2.ant-typography,
+h3.ant-typography,
+h4.ant-typography,
+h5.ant-typography,
+.ant-typography h1,
+.ant-typography h2,
+.ant-typography h3,
+.ant-typography h4,
+.ant-typography h5,
+.ant-modal-title,
+.ant-drawer-title {
+  font-family: var(--font-serif);
+}
+
+/* ===== 侧边栏：酒红渐变 + 金色细缘 ===== */
+.brand-sider {
+  background: linear-gradient(180deg, var(--wine) 0%, var(--wine-deep) 100%);
+  border-right: 1px solid rgba(201, 168, 106, 0.22);
+}
+.brand-sider .ant-menu.ant-menu-dark {
+  background: transparent;
+}
+
+/* 品牌区（侧栏顶部 logo + 字标） */
+.brand-logo-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px 14px;
+}
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  flex: none;
+}
+.brand-title {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--brand-title-color);
+}
+.brand-sider .brand-title {
+  color: var(--gold);
+  font-size: 16px;
+}
+
+/* ===== 顶栏：发丝线 + 玻璃模糊 ===== */
+.brand-header {
+  border-bottom: 1px solid var(--header-hairline);
+  backdrop-filter: blur(8px);
+}
+
+/* ===== 移动端导航抽屉：与侧栏同款酒红渐变 ===== */
+.brand-drawer .ant-drawer-header,
+.brand-drawer .ant-drawer-body {
+  background: linear-gradient(180deg, var(--wine) 0%, var(--wine-deep) 100%);
+}
+.brand-drawer .ant-drawer-header {
+  border-bottom: 1px solid rgba(201, 168, 106, 0.22);
+}
+.brand-drawer .ant-drawer-body {
+  padding: 0;
+}
+.brand-drawer .ant-menu.ant-menu-dark {
+  background: transparent;
+}
+
+/* ===== 卡片质感 ===== */
+.ant-card {
+  box-shadow: var(--card-shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.ant-card:hover {
+  box-shadow: var(--card-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* ===== 滚动条 ===== */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ===== 暗色：玻璃拟态卡片 + 透出底色 ===== */
+[data-theme='dark'] .ant-card {
+  background: rgba(28, 30, 36, 0.6);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(201, 168, 106, 0.15);
+}
+[data-theme='dark'] .ant-table,
+[data-theme='dark'] .ant-table-thead > tr > th {
+  background: transparent;
+}
+
+/* ===== 登录页：酒红渐变背景 ===== */
+.brand-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--wine) 0%, var(--wine-deep) 100%);
+}
+.brand-login .brand-title {
+  color: var(--wine);
+}

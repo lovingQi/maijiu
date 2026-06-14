@@ -1,4 +1,5 @@
 import { Empty, Tag, Tooltip } from 'antd'
+import { palette } from '../theme/tokens.js'
 
 // 渲染一段对话轮次（销售/AI客户气泡）。turns: [{turn_no, role, content, strategy, hidden_state}]
 export default function ConversationView({ turns = [], showState = false }) {
@@ -22,7 +23,7 @@ export default function ConversationView({ turns = [], showState = false }) {
                 maxWidth: '78%',
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: isSales ? '#7c1f2b' : '#fff',
+                background: isSales ? palette.wine : '#fff',
                 color: isSales ? '#fff' : '#000',
                 border: isSales ? 'none' : '1px solid #eee',
               }}

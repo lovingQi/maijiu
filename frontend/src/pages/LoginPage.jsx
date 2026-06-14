@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, Card, Form, Input, Typography, message } from 'antd'
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { api, auth } from '../api.js'
+import logo from '../assets/logo.png'
 
 const { Title, Paragraph } = Typography
 
@@ -23,17 +24,12 @@ export default function LoginPage({ onSuccess }) {
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg,#7c1f2b 0%,#3a0d13 100%)',
-      }}
-    >
+    <div className="brand-login">
       <Card style={{ width: 360 }}>
-        <Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>
+        <div style={{ textAlign: 'center', marginBottom: 8 }}>
+          <img src={logo} alt="销售 AI 陪练" style={{ width: 56, height: 56, objectFit: 'contain' }} />
+        </div>
+        <Title level={3} className="brand-title" style={{ textAlign: 'center', marginBottom: 4 }}>
           销售 AI 陪练系统
         </Title>
         <Paragraph type="secondary" style={{ textAlign: 'center' }}>

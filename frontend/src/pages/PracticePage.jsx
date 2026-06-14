@@ -18,6 +18,7 @@ import {
 import { AudioOutlined, SendOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import { api, auth } from '../api.js'
+import { palette } from '../theme/tokens.js'
 import ReportView from '../components/ReportView.jsx'
 import useIsMobile from '../hooks/useIsMobile.js'
 
@@ -714,7 +715,7 @@ export default function PracticePage() {
                     maxWidth: '72%',
                     padding: '8px 12px',
                     borderRadius: 10,
-                    background: m.role === 'sales' ? '#7c1f2b' : '#fff',
+                    background: m.role === 'sales' ? palette.wine : '#fff',
                     color: m.role === 'sales' ? '#fff' : '#000',
                     border: m.role === 'sales' ? 'none' : '1px solid #eee',
                   }}

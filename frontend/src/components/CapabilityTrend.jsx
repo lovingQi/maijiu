@@ -1,11 +1,13 @@
+import { palette } from '../theme/tokens.js'
+
 // 轻量 SVG 折线：最近 N 局过程力/软实力/成交分趋势（E1）
 const W = 520
 const H = 200
 const PAD = 28
 const SERIES = [
-  { key: 'process', name: '过程力', color: '#2f80ed' },
-  { key: 'soft', name: '软实力', color: '#27ae60' },
-  { key: 'deal', name: '成交分', color: '#eb5757' },
+  { key: 'process', name: '过程力', color: palette.wine },
+  { key: 'soft', name: '软实力', color: palette.gold },
+  { key: 'deal', name: '成交分', color: palette.teal },
 ]
 
 function toPoints(trend, key) {
@@ -28,13 +30,13 @@ export default function CapabilityTrend({ trend = [] }) {
   return (
     <div>
       <svg width={W} height={H} style={{ maxWidth: '100%' }}>
-        <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="#ddd" />
-        <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke="#ddd" />
+        <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke={palette.neutralGrid} />
+        <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke={palette.neutralGrid} />
         {[0, 50, 100].map((g) => {
           const y = PAD + (H - PAD * 2) - (g / 100) * (H - PAD * 2)
           return (
             <g key={g}>
-              <line x1={PAD} y1={y} x2={W - PAD} y2={y} stroke="#f0f0f0" />
+              <line x1={PAD} y1={y} x2={W - PAD} y2={y} stroke={palette.neutralGrid} />
               <text x={4} y={y + 4} fontSize="10" fill="#999">
                 {g}
               </text>

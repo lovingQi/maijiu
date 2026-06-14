@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^5",
+    "@fontsource/noto-serif-sc": "^5.2.9",
     "antd": "^5",
     "react": "^18",
     "react-dom": "^18",
