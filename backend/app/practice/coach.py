@@ -17,7 +17,7 @@ from app.core.logging import logger
 from app.memory.memory import window
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
-from app.persona.catalog import PERSONALITIES, SCENES
+from app.persona import registry
 from app.practice.models import PracticeSession, Turn
 from app.retrieval.service import hybrid_search
 
@@ -171,8 +171,8 @@ def generate_sales_suggestions(
 
     persona = session.persona or {}
     display_name = persona.get("display_name", "客户")
-    scene = SCENES.get(persona.get("scene", ""))
-    pers = PERSONALITIES.get(persona.get("personality", ""))
+    scene = registry.get_scene(persona.get("scene", ""))
+    pers = registry.get_personality(persona.get("personality", ""))
     language = persona.get("language", "zh")
     lang_req = "用西班牙语输出每条话术。" if language == "es" else "用简体中文输出每条话术。"
 

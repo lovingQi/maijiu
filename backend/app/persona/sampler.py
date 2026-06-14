@@ -7,7 +7,8 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from app.persona.catalog import PERSONALITIES, SCENES, PersonalityVariant, Scene
+from app.persona import registry
+from app.persona.catalog import PersonalityVariant, Scene
 
 _SURNAMES = ["王", "李", "张", "刘", "陈", "赵", "黄", "周", "吴", "徐"]
 _ES_MALE_NAMES = ["Carlos", "José", "Antonio", "Juan", "Miguel"]
@@ -37,7 +38,7 @@ class PersonaInstance:
 
 
 def _weighted_choice(rng: random.Random) -> PersonalityVariant:
-    variants = list(PERSONALITIES.values())
+    variants = registry.active_personalities()
     weights = [v.sample_weight for v in variants]
     return rng.choices(variants, weights=weights, k=1)[0]
 
@@ -49,13 +50,11 @@ def sample_persona(
     personality_key: str | None = None,
 ) -> PersonaInstance:
     rng = random.Random(seed)
-    if scene_key and scene_key in SCENES:
-        scene = SCENES[scene_key]
-    else:
-        scene = rng.choice(list(SCENES.values()))
-    if personality_key and personality_key in PERSONALITIES:
-        personality = PERSONALITIES[personality_key]
-    else:
+    scene = registry.get_scene(scene_key) if scene_key else None
+    if scene is None:
+        scene = rng.choice(registry.active_scenes())
+    personality = registry.get_personality(personality_key) if personality_key else None
+    if personality is None:
         personality = _weighted_choice(rng)
     lang = "es" if language == "es" else "zh"
     gender = "male" if rng.random() < 0.6 else "female"

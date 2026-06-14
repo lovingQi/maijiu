@@ -27,7 +27,7 @@ from app.practice.state import (
     select_strategy,
     should_end,
 )
-from app.persona.catalog import PERSONALITIES
+from app.persona import registry
 from app.safety.filter import get_content_safety
 
 MAX_TURNS = 30
@@ -184,7 +184,7 @@ def _history(db: Session, session_id: int) -> list[dict]:
 
 
 def _personality_dynamics(personality_key: str) -> dict:
-    pers = PERSONALITIES.get(personality_key)
+    pers = registry.get_personality(personality_key)
     return pers.dynamics if pers else {}
 
 

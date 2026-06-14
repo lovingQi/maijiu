@@ -170,4 +170,37 @@ export const api = {
     request('/capability/assignments', { method: 'POST', body: JSON.stringify(body) }),
   updateAssignment: (id, body) =>
     request(`/capability/assignments/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  // 场景库 / 角色库（读：全员；写：admin/trainer，软删）
+  listScenes: (includeInactive = false) =>
+    request(`/personas/scenes${includeInactive ? '?include_inactive=true' : ''}`),
+  createScene: (body) => request('/personas/scenes', { method: 'POST', body: JSON.stringify(body) }),
+  updateScene: (key, body) =>
+    request(`/personas/scenes/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteScene: (key) =>
+    request(`/personas/scenes/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  listPersonalityDefs: (includeInactive = false) =>
+    request(`/personas/personalities${includeInactive ? '?include_inactive=true' : ''}`),
+  createPersonality: (body) =>
+    request('/personas/personalities', { method: 'POST', body: JSON.stringify(body) }),
+  updatePersonality: (key, body) =>
+    request(`/personas/personalities/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deletePersonality: (key) =>
+    request(`/personas/personalities/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  // 课程（CRUD/指派：admin/trainer；我的课程：本人）
+  listCourses: (includeInactive = false) =>
+    request(`/courses${includeInactive ? '?include_inactive=true' : ''}`),
+  getCourse: (id) => request(`/courses/${id}`),
+  createCourse: (body) => request('/courses', { method: 'POST', body: JSON.stringify(body) }),
+  updateCourse: (id, body) =>
+    request(`/courses/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteCourse: (id) => request(`/courses/${id}`, { method: 'DELETE' }),
+  assignCourse: (id, salesUsernames) =>
+    request(`/courses/${id}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({ sales_usernames: salesUsernames }),
+    }),
+  listCourseEnrollments: (id) => request(`/courses/${id}/enrollments`),
+  myCourses: () => request('/courses/my'),
+  // 首页概览（按角色聚合）
+  overview: () => request('/overview'),
 }

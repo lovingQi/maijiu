@@ -20,6 +20,11 @@ import {
   RadarChartOutlined,
   TrophyOutlined,
   FileSearchOutlined,
+  HomeOutlined,
+  ThunderboltOutlined,
+  AppstoreOutlined,
+  UserSwitchOutlined,
+  ScheduleOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import PracticePage from './pages/PracticePage.jsx'
@@ -36,6 +41,11 @@ import SysLogPage from './pages/SysLogPage.jsx'
 import HelpPage from './pages/HelpPage.jsx'
 import CapabilityPage from './pages/CapabilityPage.jsx'
 import TeamCapabilityPage from './pages/TeamCapabilityPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import TrainingCenterPage from './pages/TrainingCenterPage.jsx'
+import SceneLibraryPage from './pages/SceneLibraryPage.jsx'
+import RoleLibraryPage from './pages/RoleLibraryPage.jsx'
+import CourseAdminPage from './pages/CourseAdminPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import { api, auth } from './api.js'
 import { useThemeMode } from './theme/ThemeProvider.jsx'
@@ -53,7 +63,7 @@ export default function App() {
   const { mode, toggle } = useThemeMode()
   const screens = Grid.useBreakpoint()
   const showHamburger = !screens.lg
-  const selected = '/' + (location.pathname.split('/')[1] || 'practice')
+  const selected = '/' + (location.pathname.split('/')[1] || 'home')
 
   // 新手引导高亮目标
   const practiceRef = useRef(null)
@@ -90,10 +100,14 @@ export default function App() {
   const isAdmin = role === 'admin'
 
   const userItems = [
+    { key: '/home', icon: <HomeOutlined />, label: '首页概览' },
     { key: '/practice', icon: <CommentOutlined />, label: <span ref={practiceRef}>陪练实战</span> },
+    { key: '/training', icon: <ThunderboltOutlined />, label: '训练中心' },
     { key: '/qa', icon: <QuestionCircleOutlined />, label: <span ref={qaRef}>物料问答</span> },
     { key: '/history', icon: <HistoryOutlined />, label: <span ref={historyRef}>对练记录</span> },
     { key: '/capability', icon: <RadarChartOutlined />, label: '能力档案' },
+    { key: '/scenes', icon: <AppstoreOutlined />, label: '场景库' },
+    { key: '/roles', icon: <UserSwitchOutlined />, label: '角色库' },
     { key: '/help', icon: <ReadOutlined />, label: <span ref={helpRef}>帮助中心</span> },
   ]
   const manageChildren = [
@@ -102,6 +116,7 @@ export default function App() {
       label: '内容与训练',
       children: [
         { key: '/knowledge', icon: <DatabaseOutlined />, label: '知识管理' },
+        { key: '/courses', icon: <ScheduleOutlined />, label: '课程管理' },
         { key: '/score-config', icon: <SlidersOutlined />, label: '评分配置' },
         { key: '/team-capability', icon: <TrophyOutlined />, label: '团队能力' },
       ],
@@ -167,7 +182,7 @@ export default function App() {
   const logout = () => {
     auth.clear()
     setLoggedIn(false)
-    navigate('/practice')
+    navigate('/home')
   }
 
   return (
@@ -230,12 +245,17 @@ export default function App() {
         </Header>
         <Content style={{ margin: 16 }}>
           <Routes>
-            <Route path="/" element={<Navigate to="/practice" replace />} />
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomePage />} />
             <Route path="/practice" element={<PracticePage />} />
+            <Route path="/training" element={<TrainingCenterPage />} />
             <Route path="/qa" element={<QAPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/capability" element={<CapabilityPage />} />
+            <Route path="/scenes" element={<SceneLibraryPage />} />
+            <Route path="/roles" element={<RoleLibraryPage />} />
             <Route path="/help" element={<HelpPage />} />
+            {canManage && <Route path="/courses" element={<CourseAdminPage />} />}
             {canManage && <Route path="/team-capability" element={<TeamCapabilityPage />} />}
             {canManage && <Route path="/knowledge" element={<KnowledgePage />} />}
             {canManage && <Route path="/score-config" element={<ScoreConfigPage />} />}
@@ -245,7 +265,7 @@ export default function App() {
             {isAdmin && <Route path="/users" element={<UserAdminPage />} />}
             {isAdmin && <Route path="/keys" element={<KeyAdminPage />} />}
             {isAdmin && <Route path="/syslog" element={<SysLogPage />} />}
-            <Route path="*" element={<Navigate to="/practice" replace />} />
+            <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </Content>
       </Layout>

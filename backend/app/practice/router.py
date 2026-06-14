@@ -7,7 +7,7 @@ from app.auth.models import FEATURE_AI_COACH, User
 from app.auth.service import is_feature_enabled
 from app.cache.rate_limit import rate_limiter
 from app.db.session import get_db
-from app.persona.catalog import SCENES
+from app.persona import registry
 from app.practice import coach, service
 from app.scoring.tasks import evaluate_in_background
 from app.practice.schemas import (
@@ -62,7 +62,7 @@ def start_session(
 
 @router.get("/scenes", response_model=list[SceneInfo], dependencies=[Depends(get_current_user)])
 def list_scenes():
-    return [SceneInfo(key=s.key, name=s.name) for s in SCENES.values()]
+    return [SceneInfo(key=s.key, name=s.name) for s in registry.active_scenes()]
 
 
 @router.get("/sessions", response_model=SessionList)

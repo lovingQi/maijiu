@@ -8,7 +8,7 @@ from __future__ import annotations
 from app.guardrails.guards import validate_in_character
 from app.model_gateway.gateway import get_model_gateway
 from app.model_gateway.schemas import ChatMessage
-from app.persona.catalog import PERSONALITIES, SCENES
+from app.persona import registry
 from app.practice.state import HiddenState, StateCalibration, Strategy, calibration_from_tool_args
 
 _CALIBRATION_TOOL = {
@@ -43,8 +43,8 @@ _CANNED = {
 
 
 def _persona_system_prompt(persona: dict) -> str:
-    scene = SCENES.get(persona.get("scene", ""))
-    pers = PERSONALITIES.get(persona.get("personality", ""))
+    scene = registry.get_scene(persona.get("scene", ""))
+    pers = registry.get_personality(persona.get("personality", ""))
     scene_ctx = scene.context if scene else ""
     pers_desc = pers.description if pers else ""
     pers_style = pers.style if pers else ""
@@ -68,7 +68,7 @@ def _persona_system_prompt(persona: dict) -> str:
 
 
 def _canned_reply(persona: dict, state: HiddenState, strategy: Strategy) -> str:
-    pers = PERSONALITIES.get(persona.get("personality", ""))
+    pers = registry.get_personality(persona.get("personality", ""))
     style_tag = f"（{pers.name}）" if pers else ""
     if strategy == Strategy.object and state.objection_stack:
         return f"{state.objection_stack[-1]}。{style_tag}"

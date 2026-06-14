@@ -1,4 +1,5 @@
-// 客户性格固定清单（与后端 app/persona/catalog.py 的 PERSONALITIES 对应）
+// 客户性格兜底清单：正常运行时由 /personas/personalities 接口动态获取，
+// 此处仅作为接口不可用时的回退（与后端 catalog 初始种子一致）。
 export const PERSONALITY_OPTIONS = [
   { value: 'aggressive_bargainer', label: '强势压价型' },
   { value: 'hesitant', label: '犹豫纠结型' },

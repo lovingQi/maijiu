@@ -33,6 +33,7 @@ export default function TeamCapabilityPage() {
   const [loading, setLoading] = useState(false)
   const [sales, setSales] = useState([])
   const [scenes, setScenes] = useState([])
+  const [personalities, setPersonalities] = useState(PERSONALITY_OPTIONS)
   const [dims, setDims] = useState([])
   const [assignments, setAssignments] = useState([])
 
@@ -84,6 +85,10 @@ export default function TeamCapabilityPage() {
     loadAssignments()
     api.getCapabilitySales().then((r) => setSales(r.items || [])).catch(() => setSales([]))
     api.scenes().then((r) => setScenes(r || [])).catch(() => setScenes([]))
+    api
+      .listPersonalityDefs()
+      .then((r) => setPersonalities((r || []).map((p) => ({ value: p.key, label: p.name }))))
+      .catch(() => {})
     api.listDimensions().then((r) => setDims(r || [])).catch(() => setDims([]))
   }, [])
 
@@ -252,7 +257,7 @@ export default function TeamCapabilityPage() {
             style={{ width: isMobile ? '100%' : 140 }}
             value={form.personality}
             onChange={(v) => setForm({ ...form, personality: v })}
-            options={PERSONALITY_OPTIONS}
+            options={personalities}
           />
           <Select
             mode="multiple"

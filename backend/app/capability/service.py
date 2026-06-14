@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User, UserRole
 from app.capability.models import TrainingAssignment
-from app.persona.catalog import PERSONALITIES, SCENES
+from app.persona import registry
 from app.practice.models import PracticeSession, SessionStatus
 from app.scoring.models import ScoreDimension, ScoreResult, WarReport
 
@@ -183,12 +183,12 @@ def build_team_overview(db: Session) -> dict:
 
 
 def _scene_name(key: str) -> str:
-    s = SCENES.get(key)
+    s = registry.get_scene(key)
     return s.name if s else key
 
 
 def _personality_name(key: str) -> str:
-    p = PERSONALITIES.get(key)
+    p = registry.get_personality(key)
     return p.name if p else key
 
 
