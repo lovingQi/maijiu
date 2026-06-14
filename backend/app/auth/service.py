@@ -102,6 +102,7 @@ def set_feature_flag(db: Session, username: str, feature: str, enabled: bool) ->
 
 
 def authenticate(db: Session, username: str, password: str) -> User | None:
+    username = username.strip()
     user = get_by_username(db, username)
     if user is None or not user.active:
         return None
@@ -111,6 +112,7 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
 
 
 def create_user(db: Session, username: str, password: str, role: UserRole) -> User:
+    username = username.strip()
     if username_exists(db, username):
         raise ValueError("用户名已存在")
     user = User(username=username, password_hash=hash_password(password), role=role, active=True)

@@ -34,7 +34,8 @@ async function request(path, options = {}) {
     },
     ...options,
   })
-  if (res.status === 401) {
+  const isLogin = path.startsWith('/auth/login')
+  if (res.status === 401 && !isLogin) {
     auth.clear()
     window.dispatchEvent(new Event('coach-unauthorized'))
     throw new Error('登录已过期，请重新登录')
