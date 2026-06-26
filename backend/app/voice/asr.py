@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import subprocess
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
@@ -19,6 +20,33 @@ import httpx
 
 class ASRUnavailable(Exception):
     """ASR 不可用（应降级为文字）。"""
+
+
+def _transcode_to_wav(audio: bytes) -> bytes:
+    """用 ffmpeg 把任意容器（浏览器录的 webm/opus 等）转成 16k 单声道 WAV。
+
+    SiliconFlow 等 ASR 服务端解码库不支持 webm 容器，直发会返回 500，
+    故发送前统一转码为 wav。ffmpeg 缺失或转码失败抛 ASRUnavailable（上层降级为文字）。
+    """
+    try:
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-i", "pipe:0", "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1",
+            ],
+            input=audio,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=30,
+        )
+    except FileNotFoundError as e:
+        raise ASRUnavailable("ffmpeg 未安装，无法转码音频") from e
+    except subprocess.TimeoutExpired as e:
+        raise ASRUnavailable("音频转码超时") from e
+    if proc.returncode != 0 or not proc.stdout:
+        detail = proc.stderr.decode("utf-8", "ignore")[:200] if proc.stderr else "未知错误"
+        raise ASRUnavailable(f"音频转码失败: {detail}")
+    return proc.stdout
 
 
 class ASRProvider(ABC):
@@ -48,15 +76,19 @@ class CloudASR(ASRProvider):
 
     def transcribe(self, audio: bytes, audio_format: str = "webm") -> str:
         try:
+            # 统一转码为 wav 再上传（避免 webm 等容器被服务端拒绝返回 500）
+            wav = _transcode_to_wav(audio)
             resp = httpx.post(
                 f"{self._base_url}/audio/transcriptions",
                 headers={"Authorization": f"Bearer {self._api_key}"},
-                files={"file": (f"audio.{audio_format}", audio, f"audio/{audio_format}")},
+                files={"file": ("audio.wav", wav, "audio/wav")},
                 data={"model": os.getenv("ASR_MODEL", "")},
                 timeout=30.0,
             )
             resp.raise_for_status()
             return resp.json().get("text", "")
+        except ASRUnavailable:
+            raise
         except Exception as e:  # noqa: BLE001
             raise ASRUnavailable(str(e)) from e
 
